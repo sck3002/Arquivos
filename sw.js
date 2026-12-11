@@ -1,8 +1,7 @@
 // Guarda só os arquivos do próprio app (para abrir rápido / offline).
 // Fotos, vídeos e conversas nunca passam por aqui e nunca ficam salvos no aparelho.
-const CACHE = 'notas-v1';
-const BASE = ['./', 'index.html', 'app.css', 'config.js', 'app.js', 'cripto.js', 'notas.js',
-  'nuvem.js', 'midia.js', 'manifest.webmanifest', 'icone-192.png'];
+const CACHE = 'notas-v2';
+const BASE = ['./', 'index.html', 'config.js', 'manifest.json', 'icon-192.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(BASE)).then(() => self.skipWaiting()));

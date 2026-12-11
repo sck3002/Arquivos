@@ -2,17 +2,155 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#fbf8f1">
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
   <title>Notas</title>
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icone-192.png">
-  <link rel="apple-touch-icon" href="icone-180.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Notas">
-  <link rel="stylesheet" href="app.css">
+  <style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; }
+body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 16px; overscroll-behavior: none; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+[hidden] { display: none !important; }
+svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ------------------------------------------------ disfarce: Notas */
+#notas { position: fixed; inset: 0; background: #fbf8f1; color: #2b2a28; overflow: hidden; }
+.n-lista, .n-editor { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.n-topo { display: flex; align-items: center; gap: 12px; padding: calc(14px + env(safe-area-inset-top)) 18px 10px; }
+.n-topo h1 { margin: 0; font-size: 28px; font-weight: 700; }
+.n-busca { padding: 0 16px 10px; }
+.n-busca input { width: 100%; padding: 11px 14px; border-radius: 12px; border: 0; background: #efebe1; font: inherit; color: inherit; outline: none; }
+.n-itens { flex: 1; overflow-y: auto; padding: 4px 16px 100px; display: grid; gap: 10px; align-content: start; }
+.n-card { text-align: left; background: #fff; border-radius: 14px; padding: 14px; box-shadow: 0 1px 2px rgba(0,0,0,.06); display: grid; gap: 4px; }
+.n-card span { color: #6b675f; font-size: 14px; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.n-card small { color: #a29d92; font-size: 12px; }
+.n-vazio { color: #a29d92; text-align: center; margin-top: 40px; }
+.n-fab { position: absolute; right: 20px; bottom: calc(24px + env(safe-area-inset-bottom)); width: 58px; height: 58px; border-radius: 18px; background: #f2c94c; font-size: 30px; box-shadow: 0 3px 10px rgba(0,0,0,.15); }
+.n-voltar { font-size: 32px; line-height: 1; padding: 0 6px; }
+.n-data { flex: 1; color: #a29d92; font-size: 14px; }
+.n-apagar { color: #b3412f; font-size: 14px; }
+.n-titulo { border: 0; background: none; font: 700 22px/1.3 inherit; font-family: inherit; padding: 6px 18px; outline: none; color: inherit; }
+.n-texto { flex: 1; border: 0; background: none; font: inherit; line-height: 1.5; padding: 6px 18px 40px; resize: none; outline: none; color: inherit; }
+
+/* ------------------------------------------------ app */
+#app { position: fixed; inset: 0; display: flex; flex-direction: column; background: #111113; color: #ececef; }
+.topo { display: flex; align-items: center; gap: 6px; min-height: 52px; padding: env(safe-area-inset-top) 6px 0 14px; background: rgba(17,17,19,.94); backdrop-filter: blur(8px); border-bottom: 1px solid #2c2c32; }
+.topo h1 { flex: 1; margin: 0; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.icone { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; }
+.icone:active, #acoes button:active { background: rgba(255,255,255,.08); }
+#acoes button { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; }
+.conteudo { flex: 1; overflow-y: auto; padding: 14px 12px 96px; }
+.conteudo.cheio { padding: 0; overflow: hidden; display: flex; }
+.vazio { text-align: center; color: #8d8d95; margin-top: 18vh; padding: 0 20px; }
+.vazio p { margin: 6px 0; }
+
+#abas { display: flex; border-top: 1px solid #26262b; background: #141417; padding-bottom: env(safe-area-inset-bottom); }
+#abas button { flex: 1; display: grid; justify-items: center; gap: 2px; padding: 8px 0 6px; color: #8d8d95; font-size: 11px; }
+#abas button.ativa { color: #4f7cff; }
+#abas svg { width: 22px; height: 22px; }
+
+#fab { position: absolute; right: 18px; bottom: calc(72px + env(safe-area-inset-bottom)); width: 58px; height: 58px; border-radius: 50%; background: #4f7cff; color: #fff; font-size: 32px; font-weight: 300; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+
+/* álbuns */
+.albuns { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px 10px; }
+.album { text-align: left; display: grid; gap: 2px; }
+.capa { aspect-ratio: 1; border-radius: 10px; background: #1b1b1f url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23444' stroke-width='1.5'%3E%3Cpath d='M3 6h7l2 2h9v11H3z'/%3E%3C/svg%3E") center/40% no-repeat; overflow: hidden; margin-bottom: 4px; }
+.capa img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.album strong { font-weight: 500; font-size: 14px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.album small { color: #9a9aa3; font-size: 12px; }
+
+/* grade */
+.grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 2px; margin: -12px -12px 0; }
+.item { position: relative; aspect-ratio: 1; background: #1b1b1f; overflow: hidden; }
+.item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.item img:not([src]) { visibility: hidden; }
+.item.video::after { content: ""; position: absolute; right: 6px; bottom: 6px; border-left: 11px solid #fff; border-top: 7px solid transparent; border-bottom: 7px solid transparent; filter: drop-shadow(0 0 2px rgba(0,0,0,.8)); }
+.item.sem-mini { background: #2a2a30 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23555' stroke-width='1.5'%3E%3Crect x='3' y='5' width='18' height='14' rx='2'/%3E%3Ccircle cx='9' cy='10' r='2'/%3E%3Cpath d='M21 16l-5-5-9 8'/%3E%3C/svg%3E") center/40% no-repeat; }
+
+/* fila de envio */
+#fila { position: absolute; left: 12px; right: 86px; bottom: calc(74px + env(safe-area-inset-bottom)); background: #26262b; border-radius: 12px; padding: 10px 12px; font-size: 13px; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+.fila-barra { height: 4px; background: #3a3a42; border-radius: 2px; margin-top: 7px; overflow: hidden; }
+.fila-barra i { display: block; height: 100%; width: 0; background: #4f7cff; transition: width .2s; }
+
+/* ------------------------------------------------ visor */
+#visor { position: fixed; inset: 0; z-index: 10; background: #000; color: #eee; }
+.v-palco { position: absolute; inset: 0; }
+#visor-midia { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; touch-action: none; }
+html, body { touch-action: pan-x pan-y; }
+#visor-midia img, #visor-midia video { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+#visor-midia img.previa { position: absolute; width: 100%; height: 100%; object-fit: contain; filter: blur(8px) brightness(.6); }
+.progresso { position: relative; width: 60%; max-width: 280px; text-align: center; font-size: 14px; color: #ccc; }
+.v-topo { position: absolute; top: 0; left: 0; right: 0; z-index: 3; display: flex; align-items: center; gap: 4px; padding: calc(6px + env(safe-area-inset-top)) 6px 18px; background: linear-gradient(rgba(0,0,0,.8), rgba(0,0,0,0)); transition: opacity .2s; }
+.v-info { flex: 1; min-width: 0; display: grid; font-size: 13px; line-height: 1.25; padding-left: 4px; }
+.v-info b { font-weight: 500; }
+.v-info span { color: #bbb; }
+#visor.limpo .v-topo, #visor.limpo .v-seta { opacity: 0; pointer-events: none; }
+#visor-coment { position: relative; }
+#visor-qtd { position: absolute; top: 4px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #4f7cff; color: #fff; font: 600 10px/16px system-ui; font-style: normal; }
+.v-seta { position: absolute; z-index: 2; top: 50%; transform: translateY(-50%); background: rgba(0,0,0,.35); transition: opacity .2s; }
+#visor-ant { left: 6px; } #visor-prox { right: 6px; }
+.v-seta:disabled { opacity: 0; pointer-events: none; }
+@media (hover: none) { .v-seta { display: none; } }
+#visor-conversa { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; height: 55vh; display: flex; flex-direction: column; background: #111113; border-radius: 16px 16px 0 0; box-shadow: 0 -6px 20px rgba(0,0,0,.5); }
+.v-conv-topo { display: flex; align-items: center; padding: 6px 6px 6px 16px; border-bottom: 1px solid #2c2c32; font-size: 14px; color: #9a9aa3; }
+.v-conv-topo span { flex: 1; }
+
+/* ------------------------------------------------ conversa */
+.conv-livre { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.msgs { flex: 1; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; min-height: 60px; }
+.msgs-vazio { color: #8d8d95; text-align: center; font-size: 14px; margin: auto; }
+.bolha { max-width: 80%; padding: 7px 10px 5px; border-radius: 14px; font-size: 15px; line-height: 1.35; cursor: pointer; }
+.bolha .txt { white-space: pre-wrap; word-wrap: break-word; }
+.bolha small { display: block; text-align: right; font-size: 10.5px; opacity: .6; margin-top: 2px; }
+.bolha.minha { align-self: flex-end; background: #2f4fb8; border-bottom-right-radius: 4px; }
+.bolha.outra { align-self: flex-start; background: #2a2a30; border-bottom-left-radius: 4px; }
+.bolha.pendente { opacity: .55; }
+.citacao { font-size: 13px; opacity: .8; border-left: 3px solid #4f7cff; padding: 2px 8px; margin-bottom: 4px; background: rgba(0,0,0,.2); border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.resp { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: #1c1c20; border-top: 1px solid #26262b; font-size: 13px; color: #bbb; }
+.resp span { flex: 1; border-left: 3px solid #4f7cff; padding-left: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.resp svg { width: 18px; height: 18px; }
+.digitar { display: flex; align-items: flex-end; gap: 8px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: #141417; }
+.conv-livre .digitar { padding-bottom: 8px; }
+.digitar textarea { flex: 1; resize: none; border: 0; border-radius: 20px; padding: 10px 14px; background: #26262b; color: inherit; font: inherit; outline: none; max-height: 120px; }
+.digitar button { width: 42px; height: 42px; border-radius: 50%; background: #4f7cff; color: #fff; display: grid; place-items: center; flex: none; }
+.digitar button svg { width: 20px; height: 20px; }
+
+/* ------------------------------------------------ folhas, toast, carregando */
+#folha { position: fixed; inset: 0; z-index: 20; }
+.f-fundo { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+.f-painel { position: absolute; left: 0; right: 0; bottom: 0; background: #1b1b1f; color: #ececef; border-radius: 18px 18px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); max-height: 80vh; overflow-y: auto; }
+.f-painel h3 { margin: 0 0 12px; font-size: 17px; font-weight: 600; }
+.f-texto { margin: 4px 0 16px; }
+.f-campo { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid #3a3a42; background: #26262b; color: inherit; font: inherit; outline: none; }
+.f-botoes { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.f-botoes button { padding: 10px 18px; border-radius: 10px; }
+.f-ok { background: #4f7cff; color: #fff; font-weight: 600; }
+.f-ok.perigo { background: #d9534f; color: #fff; }
+.f-opcoes { display: grid; }
+.f-opcao { text-align: left; padding: 14px 6px; border-bottom: 1px solid #2a2a30; }
+.f-opcao:last-child { border-bottom: 0; }
+.f-opcao.perigo { color: #ff7b72; }
+.f-grupo { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #8d8d95; padding: 12px 6px 4px; }
+.f-chave { display: flex; align-items: center; gap: 12px; padding: 8px 0 16px; }
+.f-chave span { flex: 1; display: grid; }
+.f-chave small { color: #8d8d95; font-size: 13px; }
+.f-chave input { width: 22px; height: 22px; accent-color: #4f7cff; }
+.botao { padding: 11px 18px; border-radius: 12px; background: #4f7cff; color: #fff; font-weight: 600; margin-top: 12px; }
+.botao.largo { width: 100%; }
+
+#toast { position: fixed; z-index: 30; left: 50%; transform: translateX(-50%); bottom: calc(140px + env(safe-area-inset-bottom)); background: #ececef; color: #1a1a1a; padding: 10px 16px; border-radius: 12px; font-size: 14px; max-width: 88vw; text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+#carregando { position: fixed; inset: 0; z-index: 25; background: #111113; color: #8d8d95; display: grid; place-content: center; justify-items: center; gap: 14px; }
+.giro { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #333; border-top-color: #4f7cff; animation: giro .8s linear infinite; }
+@keyframes giro { to { transform: rotate(360deg); } }
+#cobertura { position: fixed; inset: 0; z-index: 100; background: #fbf8f1; }
+</style>
 </head>
 <body>
   <!-- disfarce -->
@@ -34,17 +172,20 @@
 
   <!-- visor de mídia -->
   <div id="visor" hidden>
-    <header class="v-topo">
-      <button id="visor-fechar" class="icone" aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-      <div class="v-info"><span id="visor-pos"></span><small id="visor-data"></small></div>
-      <button id="visor-menu" class="icone" aria-label="Opções"><svg viewBox="0 0 24 24"><path d="M12 5h.01M12 12h.01M12 19h.01"/></svg></button>
-    </header>
     <div class="v-palco">
-      <button id="visor-ant" class="icone v-seta" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
       <div id="visor-midia"></div>
+      <button id="visor-ant" class="icone v-seta" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
       <button id="visor-prox" class="icone v-seta" aria-label="Próxima"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
     </div>
-    <div id="visor-conversa"></div>
+    <header class="v-topo">
+      <button id="visor-fechar" class="icone" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div class="v-info"><b id="visor-pos"></b><span id="visor-data"></span></div>
+      <button id="visor-coment" class="icone" aria-label="Comentários"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><i id="visor-qtd" hidden></i></button>
+      <button id="visor-restaurar" class="icone" aria-label="Restaurar" hidden><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8 8 8 0 00-6 3M4 4v4h4"/></svg></button>
+      <button id="visor-excluir" class="icone" aria-label="Excluir"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
+      <button id="visor-menu" class="icone" aria-label="Opções"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button>
+    </header>
+    <div id="visor-conversa" hidden></div>
   </div>
 
   <div id="folha" hidden></div>
@@ -53,6 +194,1557 @@
   <div id="cobertura" hidden></div>
   <input type="file" id="seletor" accept="image/*,video/*" multiple hidden>
 
-  <script type="module" src="app.js"></script>
+  <script type="module">
+// plano/app.js
+import { CONFIG } from "./config.js";
+
+// plano/cripto.js
+var te = new TextEncoder();
+var td = new TextDecoder();
+var b64 = (u8) => btoa(String.fromCharCode(...u8));
+var ub64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function chave(senha, sal, n) {
+  const base = await crypto.subtle.importKey("raw", te.encode(senha), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt: sal, iterations: n, hash: "SHA-256" },
+    base,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"]
+  );
+}
+async function decifrar(pac, senha) {
+  try {
+    const k = await chave(senha, ub64(pac.s), pac.n);
+    const p = await crypto.subtle.decrypt({ name: "AES-GCM", iv: ub64(pac.i) }, k, ub64(pac.c));
+    return JSON.parse(td.decode(p));
+  } catch {
+    return null;
+  }
+}
+async function chaveSegredo(segredo) {
+  const h = await crypto.subtle.digest("SHA-256", te.encode(segredo));
+  return crypto.subtle.importKey("raw", h, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+async function cifrarRapido(obj, segredo) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const c = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await chaveSegredo(segredo), te.encode(JSON.stringify(obj))));
+  return { i: b64(iv), c: b64(c) };
+}
+async function decifrarRapido(pac, segredo) {
+  try {
+    const p = await crypto.subtle.decrypt({ name: "AES-GCM", iv: ub64(pac.i) }, await chaveSegredo(segredo), ub64(pac.c));
+    return JSON.parse(td.decode(p));
+  } catch {
+    return null;
+  }
+}
+
+// plano/notas.js
+var CHAVE = "notas_v1";
+var $ = (s, r = document) => r.querySelector(s);
+var esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+function ler() {
+  try {
+    const l = JSON.parse(localStorage.getItem(CHAVE));
+    if (Array.isArray(l)) return l;
+  } catch {
+  }
+  const agora = Date.now();
+  const iniciais = [
+    { id: "n1", titulo: "Mercado", texto: "Arroz\nFeij\xE3o\nCaf\xE9\nLeite\nP\xE3o de forma\nBananas", ts: agora - 864e5 },
+    { id: "n2", titulo: "Ideias", texto: "Organizar a garagem no s\xE1bado\nVer pre\xE7o de prateleira", ts: agora - 3 * 864e5 }
+  ];
+  salvar(iniciais);
+  return iniciais;
+}
+function salvar(l) {
+  try {
+    localStorage.setItem(CHAVE, JSON.stringify(l));
+  } catch {
+  }
+}
+var dataCurta = (ts) => new Date(ts).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
+function iniciarNotas(raiz, tentarSenha2) {
+  let notas2 = ler();
+  let editando = null;
+  let filtro = "";
+  raiz.innerHTML = `
+    <section class="n-lista">
+      <header class="n-topo"><h1>Notas</h1></header>
+      <form class="n-busca" autocomplete="off">
+        <input type="search" name="q" placeholder="Pesquisar notas" enterkeyhint="search"
+          autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+      </form>
+      <div class="n-itens"></div>
+      <button class="n-fab" aria-label="Nova nota">+</button>
+    </section>
+    <section class="n-editor" hidden>
+      <header class="n-topo">
+        <button class="n-voltar" aria-label="Voltar">\u2039</button>
+        <span class="n-data"></span>
+        <button class="n-apagar" aria-label="Apagar">Apagar</button>
+      </header>
+      <input class="n-titulo" placeholder="T\xEDtulo">
+      <textarea class="n-texto" placeholder="Nota"></textarea>
+    </section>`;
+  const lista = $(".n-lista", raiz), editor = $(".n-editor", raiz);
+  const itens = $(".n-itens", raiz), busca = $(".n-busca input", raiz);
+  function render2() {
+    const f = filtro.toLowerCase();
+    const vis = notas2.filter((n) => !f || (n.titulo + " " + n.texto).toLowerCase().includes(f)).sort((a, b) => b.ts - a.ts);
+    itens.innerHTML = vis.length ? vis.map((n) => `
+      <button class="n-card" data-id="${n.id}">
+        <strong>${esc(n.titulo || "Sem t\xEDtulo")}</strong>
+        <span>${esc(n.texto.slice(0, 120))}</span>
+        <small>${dataCurta(n.ts)}</small>
+      </button>`).join("") : `<p class="n-vazio">${f ? "Nenhuma nota encontrada" : "Nenhuma nota"}</p>`;
+  }
+  function abrir(n) {
+    editando = n;
+    $(".n-titulo", raiz).value = n.titulo;
+    $(".n-texto", raiz).value = n.texto;
+    $(".n-data", raiz).textContent = dataCurta(n.ts);
+    lista.hidden = true;
+    editor.hidden = false;
+  }
+  function fechar() {
+    if (editando) {
+      editando.titulo = $(".n-titulo", raiz).value.trim();
+      editando.texto = $(".n-texto", raiz).value;
+      if (!editando.titulo && !editando.texto.trim()) notas2 = notas2.filter((n) => n !== editando);
+      else if (!notas2.includes(editando)) notas2.push(editando);
+      salvar(notas2);
+    }
+    editando = null;
+    editor.hidden = true;
+    lista.hidden = false;
+    render2();
+  }
+  itens.addEventListener("click", (e) => {
+    const c = e.target.closest(".n-card");
+    if (c) abrir(notas2.find((n) => n.id === c.dataset.id));
+  });
+  $(".n-fab", raiz).onclick = () => abrir({ id: "n" + Date.now(), titulo: "", texto: "", ts: Date.now() });
+  $(".n-voltar", raiz).onclick = fechar;
+  $(".n-apagar", raiz).onclick = () => {
+    notas2 = notas2.filter((n) => n !== editando);
+    salvar(notas2);
+    editando = null;
+    fechar();
+  };
+  for (const el of [$(".n-titulo", raiz), $(".n-texto", raiz)]) {
+    el.addEventListener("input", () => {
+      if (editando) editando.ts = Date.now();
+    });
+  }
+  busca.addEventListener("input", () => {
+    filtro = busca.value;
+    render2();
+  });
+  $(".n-busca", raiz).addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const v = busca.value;
+    if (!v) return;
+    busca.blur();
+    if (await tentarSenha2(v)) {
+      busca.value = "";
+      filtro = "";
+      render2();
+    }
+  });
+  render2();
+  return { mostrar() {
+    raiz.hidden = false;
+  }, esconder() {
+    raiz.hidden = true;
+  } };
+}
+
+// plano/cache.js
+var CACHE_VIDEO_MAX = 15e7;
+var dbP = new Promise((ok, erro) => {
+  const r = indexedDB.open("notas-dados", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("c");
+  r.onsuccess = () => ok(r.result);
+  r.onerror = () => erro(r.error);
+});
+async function ler2(k) {
+  try {
+    const d = await dbP;
+    return await new Promise((ok) => {
+      const q = d.transaction("c").objectStore("c").get(k);
+      q.onsuccess = () => ok(q.result || null);
+      q.onerror = () => ok(null);
+    });
+  } catch {
+    return null;
+  }
+}
+async function gravar(k, v) {
+  try {
+    const d = await dbP;
+    await new Promise((ok) => {
+      const t = d.transaction("c", "readwrite");
+      t.objectStore("c").put(v, k);
+      t.oncomplete = ok;
+      t.onerror = ok;
+      t.onabort = ok;
+    });
+  } catch {
+  }
+}
+async function apagar(k) {
+  try {
+    const d = await dbP;
+    await new Promise((ok) => {
+      const t = d.transaction("c", "readwrite");
+      t.objectStore("c").delete(k);
+      t.oncomplete = ok;
+      t.onerror = ok;
+    });
+  } catch {
+  }
+}
+
+// plano/midia.js
+var FOTO_MAX = 1920;
+var FOTO_QUALIDADE = 0.82;
+var MINI_MAX = 360;
+var VIDEO_MAX = 1280;
+var extDe = (nome) => (nome.split(".").pop() || "").toLowerCase();
+var bytes = async (blob) => new Uint8Array(await blob.arrayBuffer());
+function paraBlob(canvas, tipo, q) {
+  return new Promise((ok) => canvas.toBlob(ok, tipo, q));
+}
+function desenhar(fonte, w, h, max) {
+  const esc3 = Math.min(1, max / Math.max(w, h));
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(w * esc3));
+  c.height = Math.max(1, Math.round(h * esc3));
+  c.getContext("2d").drawImage(fonte, 0, 0, c.width, c.height);
+  return c;
+}
+async function prepararFoto(arquivo, comprimir = true) {
+  const original = { ext: extDe(arquivo.name) || "jpg", dados: await bytes(arquivo), mini: null };
+  let bmp;
+  try {
+    bmp = await createImageBitmap(arquivo, { imageOrientation: "from-image" });
+  } catch {
+    return original;
+  }
+  const miniBlob = await paraBlob(desenhar(bmp, bmp.width, bmp.height, MINI_MAX), "image/jpeg", 0.7);
+  original.mini = miniBlob ? await bytes(miniBlob) : null;
+  if (!comprimir || arquivo.type === "image/gif") return original;
+  const blob = await paraBlob(desenhar(bmp, bmp.width, bmp.height, FOTO_MAX), "image/jpeg", FOTO_QUALIDADE);
+  bmp.close && bmp.close();
+  if (!blob || blob.size >= arquivo.size) return original;
+  return { ext: "jpg", dados: await bytes(blob), mini: original.mini };
+}
+async function miniaturaVideo(arquivo) {
+  const url = URL.createObjectURL(arquivo);
+  try {
+    const v = document.createElement("video");
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = "auto";
+    v.src = url;
+    await new Promise((ok, erro) => {
+      const t = setTimeout(() => erro(new Error("tempo")), 8e3);
+      v.onloadeddata = () => {
+        v.currentTime = Math.min(1, (v.duration || 2) / 2);
+      };
+      v.onseeked = () => {
+        clearTimeout(t);
+        ok();
+      };
+      v.onerror = () => {
+        clearTimeout(t);
+        erro(new Error("v\xEDdeo"));
+      };
+    });
+    const blob = await paraBlob(desenhar(v, v.videoWidth, v.videoHeight, MINI_MAX), "image/jpeg", 0.7);
+    return blob ? await bytes(blob) : null;
+  } catch {
+    return null;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+async function comprimirVideo(arquivo, aoProgresso) {
+  const MB = await import("https://cdn.jsdelivr.net/npm/mediabunny@1.66.7/dist/bundles/mediabunny.min.mjs");
+  const input = new MB.Input({ source: new MB.BlobSource(arquivo), formats: MB.ALL_FORMATS });
+  const output = new MB.Output({
+    format: new MB.Mp4OutputFormat({ fastStart: "in-memory" }),
+    target: new MB.BufferTarget()
+  });
+  const conv = await MB.Conversion.init({
+    input,
+    output,
+    showWarnings: false,
+    video: async (track) => {
+      const w = await track.getDisplayWidth();
+      const h = await track.getDisplayHeight();
+      const esc3 = Math.min(1, VIDEO_MAX / Math.max(w, h));
+      const par = (x) => Math.max(2, Math.round(x * esc3 / 2) * 2);
+      return {
+        codec: "avc",
+        quality: MB.QUALITY_MEDIUM,
+        width: par(w),
+        height: par(h),
+        fit: "fill",
+        allowTransformationMetadata: false,
+        forceTranscode: true
+      };
+    }
+    // áudio: copiado como está (vídeos de celular já vêm em AAC, que é leve)
+  });
+  const perdeuFaixa = conv.discardedTracks.some((d) => d.reason !== "discarded_by_user");
+  if (!conv.isValid || perdeuFaixa) throw new Error("Este aparelho n\xE3o consegue comprimir este v\xEDdeo.");
+  conv.onProgress = (p) => aoProgresso && aoProgresso(p);
+  await conv.execute();
+  return new Uint8Array(output.target.buffer);
+}
+async function prepararVideo(arquivo, comprimir, aoEtapa) {
+  const mini = await miniaturaVideo(arquivo);
+  if (comprimir) {
+    try {
+      const dados = await comprimirVideo(arquivo, (p) => aoEtapa("Comprimindo", p));
+      if (dados.length < arquivo.size * 0.9) return { ext: "mp4", dados, mini };
+    } catch (e) {
+      console.warn("compress\xE3o", e);
+      aoEtapa("Sem compress\xE3o", 0);
+    }
+  }
+  return { ext: extDe(arquivo.name) || "mp4", dados: await bytes(arquivo), mini };
+}
+async function miniDeImagem(blob) {
+  try {
+    const bmp = await createImageBitmap(blob, { imageOrientation: "from-image" });
+    const b = await paraBlob(desenhar(bmp, bmp.width, bmp.height, MINI_MAX), "image/jpeg", 0.7);
+    bmp.close && bmp.close();
+    return b ? await bytes(b) : null;
+  } catch {
+    return null;
+  }
+}
+var ehVideo = (arquivo) => arquivo.type.startsWith("video/") || ["mp4", "mov", "m4v", "webm", "3gp", "mkv"].includes(extDe(arquivo.name));
+
+// plano/nuvem.js
+var EXT_VIDEO = ["mp4", "mov", "m4v", "webm", "3gp", "mkv"];
+var MIME = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  gif: "image/gif",
+  webp: "image/webp",
+  heic: "image/heic",
+  heif: "image/heif",
+  avif: "image/avif",
+  mp4: "video/mp4",
+  m4v: "video/mp4",
+  mov: "video/quicktime",
+  webm: "video/webm",
+  "3gp": "video/3gpp",
+  mkv: "video/x-matroska"
+};
+var SEP = "~";
+var ext = (nome) => (nome.split(".").pop() || "").toLowerCase();
+var nomeReal = (nome) => nome.includes(SEP) ? nome.slice(nome.indexOf(SEP) + 1) : nome;
+var Nuvem = class _Nuvem {
+  static async conectar({ email, senha, pasta }, aoMudar2) {
+    const { Storage } = await import("https://unpkg.com/megajs@1.3.10/dist/main.browser-es.mjs");
+    const chaveLocal = "nt_s";
+    const segredo = `${email}|${senha}|sessao`;
+    let st = null;
+    try {
+      const salvo = JSON.parse(localStorage.getItem(chaveLocal) || "null");
+      const sess = salvo && await decifrarRapido(salvo, segredo);
+      if (sess) {
+        st = Storage.fromJSON({ ...sess, options: { keepalive: true } });
+        await st.reload();
+      }
+    } catch (e) {
+      console.warn("sess\xE3o salva n\xE3o serviu", e);
+      try {
+        st && st.close();
+      } catch {
+      }
+      st = null;
+    }
+    if (!st) {
+      st = await new Storage({ email, password: senha, keepalive: true, autoload: true }).ready;
+      try {
+        const j = st.toJSON();
+        const sess = { key: j.key, sid: j.sid, name: j.name, user: j.user };
+        localStorage.setItem(chaveLocal, JSON.stringify(await cifrarRapido(sess, segredo)));
+      } catch {
+      }
+    }
+    const n = new _Nuvem(st);
+    await n.preparar(pasta || "Arquivos");
+    let t = null;
+    const avisar = (f) => {
+      n.versao++;
+      clearTimeout(t);
+      t = setTimeout(() => aoMudar2 && aoMudar2(f), 350);
+    };
+    for (const ev of ["add", "move", "delete", "update"]) st.on(ev, avisar);
+    return n;
+  }
+  constructor(st) {
+    this.st = st;
+    this.cacheMini = /* @__PURE__ */ new Map();
+    this.cacheConversa = /* @__PURE__ */ new Map();
+    this.versao = 0;
+  }
+  async pasta(pai, nome) {
+    let f = (pai.children || []).find((c) => c.directory && c.name === nome);
+    if (!f) f = await pai.mkdir(nome);
+    return f;
+  }
+  async preparar(base) {
+    this.base = await this.pasta(this.st.root, base);
+    this.albuns = this.base;
+    this.miniaturas = await this.pasta(this.base, ".miniaturas");
+    this.privado = await this.pasta(this.base, ".privado");
+    this.excluidos = await this.pasta(this.base, ".excluidos");
+    this.conversas = await this.pasta(this.base, ".conversas");
+  }
+  fechar() {
+    try {
+      this.st.close();
+    } catch {
+    }
+  }
+  // ---------- listagens ----------
+  subpastas(raiz) {
+    return (raiz.children || []).filter((c) => c.directory && !c.name.startsWith(".")).sort((a, b) => a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" }));
+  }
+  midias(pasta) {
+    return (pasta.children || []).filter((c) => !c.directory).sort((a, b) => this.data(b) - this.data(a));
+  }
+  data(f) {
+    const n = parseInt(nomeReal(f.name), 10);
+    return Number.isFinite(n) && n > 1e12 ? n : (f.timestamp || 0) * 1e3;
+  }
+  ehVideo(f) {
+    return EXT_VIDEO.includes(ext(f.name));
+  }
+  mime(f) {
+    return MIME[ext(f.name)] || "application/octet-stream";
+  }
+  porId(id) {
+    return this.st.files[id] || null;
+  }
+  // ---------- álbuns ----------
+  async criarAlbum(raiz, nome) {
+    return raiz.mkdir(nome.trim());
+  }
+  async renomear(pasta, nome) {
+    return pasta.rename(nome.trim());
+  }
+  async apagarAlbumVazio(pasta) {
+    if ((pasta.children || []).length) throw new Error("O \xE1lbum n\xE3o est\xE1 vazio.");
+    return pasta.delete(true);
+  }
+  // ---------- envio / download ----------
+  async enviar(pasta, { ext: e, dados, mini }, aoProgresso) {
+    const nome = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${e}`;
+    const up = pasta.upload({ name: nome, size: dados.length }, dados);
+    up.on("progress", (p) => aoProgresso && aoProgresso(p.bytesUploaded / (p.bytesTotal || 1)));
+    const arq = await up.complete;
+    if (dados.length <= CACHE_VIDEO_MAX) gravar("f:" + arq.nodeId, new Blob([dados], { type: this.mime(arq) }));
+    if (mini) {
+      const mb = new Blob([mini], { type: "image/jpeg" });
+      this.cacheMini.set(arq.nodeId, Promise.resolve(mb));
+      gravar("m:" + arq.nodeId, mb);
+      try {
+        const m = this.miniaturas.upload({ name: `${arq.nodeId}.jpg`, size: mini.length }, mini);
+        await m.complete;
+      } catch (e2) {
+        console.warn("miniatura", e2);
+      }
+    }
+    return arq;
+  }
+  // foto/vídeo completo: do aparelho se já tiver, senão do MEGA (e guarda)
+  async baixar(f, aoProgresso) {
+    const salvo = await ler2("f:" + f.nodeId);
+    if (salvo) return salvo;
+    const blob = await this.baixarDoMega(f, aoProgresso);
+    if (!this.ehVideo(f) || blob.size <= CACHE_VIDEO_MAX) gravar("f:" + f.nodeId, blob);
+    return blob;
+  }
+  async temNoAparelho(f) {
+    return !!await ler2("f:" + f.nodeId);
+  }
+  baixarDoMega(f, aoProgresso) {
+    return new Promise((ok, erro) => {
+      const partes = [];
+      const s = f.download({});
+      s.on("data", (d) => partes.push(d));
+      s.on("progress", (p) => aoProgresso && aoProgresso(p.bytesLoaded / (p.bytesTotal || 1)));
+      s.on("error", erro);
+      s.on("end", () => ok(new Blob(partes, { type: this.mime(f) })));
+    });
+  }
+  // miniaturas de qualquer pasta escondida (.miniaturas ou outra de versões anteriores)
+  indiceMini() {
+    if (this._idx && this._idxVer === this.versao) return this._idx;
+    const idx = /* @__PURE__ */ new Map();
+    const varrer = (pasta, nivel) => {
+      for (const c of pasta.children || []) {
+        if (c.directory) {
+          if (nivel < 2) varrer(c, nivel + 1);
+          continue;
+        }
+        const m = /^(.+)\.(jpe?g|png|webp)$/i.exec(c.name);
+        if (m && !idx.has(m[1])) idx.set(m[1], c);
+      }
+    };
+    varrer(this.miniaturas, 0);
+    for (const c of this.base.children || []) {
+      if (c.directory && c.name.startsWith(".") && c !== this.miniaturas && /mini|thumb|capa|prev/i.test(c.name)) varrer(c, 0);
+    }
+    this._idx = idx;
+    this._idxVer = this.versao;
+    return idx;
+  }
+  miniatura(f) {
+    if (!this.cacheMini.has(f.nodeId)) {
+      this.cacheMini.set(f.nodeId, (async () => {
+        const salvo = await ler2("m:" + f.nodeId);
+        if (salvo) return salvo;
+        const arq = this.indiceMini().get(f.nodeId);
+        try {
+          if (arq) {
+            const b2 = new Blob([await arq.downloadBuffer({})], { type: "image/jpeg" });
+            gravar("m:" + f.nodeId, b2);
+            return b2;
+          }
+          if (this.ehVideo(f)) return null;
+          const u8 = await miniDeImagem(await this.baixar(f));
+          if (!u8) return null;
+          const b = new Blob([u8], { type: "image/jpeg" });
+          gravar("m:" + f.nodeId, b);
+          this.miniaturas.upload({ name: `${f.nodeId}.jpg`, size: u8.length }, u8).complete.catch(() => {
+          });
+          return b;
+        } catch {
+          this.cacheMini.delete(f.nodeId);
+          return null;
+        }
+      })());
+    }
+    return this.cacheMini.get(f.nodeId);
+  }
+  // ---------- excluir / restaurar / mover ----------
+  async excluir(f) {
+    const origem = f.parent ? f.parent.nodeId : "";
+    await f.rename(`${origem}${SEP}${nomeReal(f.name)}`);
+    await f.moveTo(this.excluidos);
+  }
+  async restaurar(f) {
+    const origemId = f.name.includes(SEP) ? f.name.slice(0, f.name.indexOf(SEP)) : "";
+    let destino = origemId && this.st.files[origemId];
+    if (!destino || !destino.directory) {
+      destino = this.subpastas(this.albuns)[0] || await this.criarAlbum(this.albuns, "Restaurados");
+    }
+    await f.rename(nomeReal(f.name));
+    await f.moveTo(destino);
+  }
+  async apagarDeVez(f) {
+    const id = f.nodeId;
+    await f.rename(nomeReal(f.name));
+    await f.delete(false);
+    const extras = [
+      ...[this.indiceMini().get(id)].filter(Boolean),
+      ...(this.conversas.children || []).filter((c) => c.name === `${id}.json`)
+    ];
+    for (const x of extras) x.delete(true).catch(() => {
+    });
+    this.cacheMini.delete(id);
+    this.cacheConversa.delete(id);
+    apagar("m:" + id);
+    apagar("f:" + id);
+  }
+  async mover(f, destino) {
+    await f.moveTo(destino);
+  }
+  // ---------- conversas ----------
+  arquivosConversa(id) {
+    return (this.conversas.children || []).filter((c) => c.name === `${id}.json`);
+  }
+  async lerConversa(id) {
+    const arqs = this.arquivosConversa(id);
+    const chave2 = arqs.map((a) => a.nodeId).sort().join(",");
+    const c = this.cacheConversa.get(id);
+    if (c && c.chave === chave2) return c.msgs;
+    const listas = await Promise.all(arqs.map(async (a) => {
+      try {
+        return JSON.parse(new TextDecoder().decode(await a.downloadBuffer({})));
+      } catch {
+        return [];
+      }
+    }));
+    const porId = /* @__PURE__ */ new Map();
+    for (const l of listas) for (const m of Array.isArray(l) ? l : []) porId.set(m.id, m);
+    const msgs = [...porId.values()].sort((a, b) => a.ts - b.ts);
+    this.cacheConversa.set(id, { chave: chave2, msgs });
+    return msgs;
+  }
+  qtdComentarios(id) {
+    const c = this.cacheConversa.get(id);
+    return c ? c.msgs.length : null;
+  }
+  async enviarMensagem(id, msg) {
+    const antigos = this.arquivosConversa(id);
+    const msgs = await this.lerConversa(id);
+    const todas = [...msgs.filter((m) => m.id !== msg.id), msg].sort((a, b) => a.ts - b.ts);
+    const dados = new TextEncoder().encode(JSON.stringify(todas));
+    const up = this.conversas.upload({ name: `${id}.json`, size: dados.length }, dados);
+    const novo = await up.complete;
+    for (const a of antigos) a.delete(true).catch(() => {
+    });
+    this.cacheConversa.set(id, { chave: novo.nodeId, msgs: todas });
+    return todas;
+  }
+};
+
+// plano/app.js
+var $2 = (s, r = document) => r.querySelector(s);
+var esc2 = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+var svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+var I = {
+  voltar: svg("M15 5l-7 7 7 7"),
+  trancar: svg("M7 11V8a5 5 0 0110 0v3M5 11h14v10H5z"),
+  album: svg("M3 6h7l2 2h9v11H3z"),
+  chat: svg("M4 5h16v11H9l-5 4z"),
+  privado: svg("M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zm10-3a3 3 0 100 6 3 3 0 000-6z"),
+  lixo: svg("M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"),
+  fechar: svg("M6 6l12 12M18 6L6 18"),
+  menu: svg("M12 5h.01M12 12h.01M12 19h.01"),
+  enviar: svg("M4 12l16-8-6 16-2-7z"),
+  ant: svg("M15 5l-7 7 7 7"),
+  prox: svg("M9 5l7 7-7 7")
+};
+var app = $2("#app");
+var conteudo = $2("#conteudo");
+var abas = $2("#abas");
+var fab = $2("#fab");
+var visor = $2("#visor");
+var folhaEl = $2("#folha");
+var fila = $2("#fila");
+var carregandoEl = $2("#carregando");
+var cobertura = $2("#cobertura");
+var seletor = $2("#seletor");
+var S = {
+  nuvem: null,
+  papel: null,
+  aba: "albuns",
+  album: null,
+  visor: null,
+  conv: null,
+  resposta: null,
+  urls: /* @__PURE__ */ new Map(),
+  cheios: [],
+  baixando: /* @__PURE__ */ new Map(),
+  escolhendo: false,
+  filaEnvio: [],
+  processando: false
+};
+function toast(msg) {
+  const t = $2("#toast");
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => {
+    t.hidden = true;
+  }, 3500);
+}
+function carregando(msg) {
+  carregandoEl.hidden = !msg;
+  if (msg) $2("span", carregandoEl).textContent = msg;
+}
+function urlDe(chave2, criarBlob) {
+  if (!S.urls.has(chave2)) S.urls.set(chave2, URL.createObjectURL(criarBlob()));
+  return S.urls.get(chave2);
+}
+function liberarUrl(chave2) {
+  const u = S.urls.get(chave2);
+  if (u) {
+    URL.revokeObjectURL(u);
+    S.urls.delete(chave2);
+  }
+}
+function msgErro(e) {
+  const m = String(e && e.message || e || "");
+  if (/bandwidth/i.test(m)) return "Limite de transfer\xEAncia do MEGA atingido. Tente mais tarde.";
+  if (/ENOENT|EACCESS|EEXPIRED|-9\b|-16\b/i.test(m)) return "N\xE3o foi poss\xEDvel entrar na conta de armazenamento.";
+  if (/fetch|network|Failed/i.test(m)) return "Sem conex\xE3o. Verifique a internet.";
+  return m || "Algo deu errado.";
+}
+function abrirFolha(html) {
+  folhaEl.innerHTML = `<div class="f-fundo"></div><div class="f-painel">${html}</div>`;
+  folhaEl.hidden = false;
+  return new Promise((ok) => {
+    const fechar = (v) => {
+      folhaEl.hidden = true;
+      folhaEl.innerHTML = "";
+      ok(v);
+    };
+    folhaEl.fechar = fechar;
+    $2(".f-fundo", folhaEl).onclick = () => fechar(null);
+  });
+}
+function perguntar(titulo, valor = "", botao = "Salvar") {
+  const p = abrirFolha(`
+    <h3>${esc2(titulo)}</h3>
+    <form class="f-form"><input class="f-campo" value="${esc2(valor)}" maxlength="60" required>
+    <div class="f-botoes"><button type="button" class="f-cancelar">Cancelar</button>
+    <button class="f-ok">${esc2(botao)}</button></div></form>`);
+  const campo = $2(".f-campo", folhaEl);
+  setTimeout(() => campo.focus(), 50);
+  $2(".f-cancelar", folhaEl).onclick = () => folhaEl.fechar(null);
+  $2(".f-form", folhaEl).onsubmit = (e) => {
+    e.preventDefault();
+    const v = campo.value.trim();
+    if (v) folhaEl.fechar(v);
+  };
+  return p;
+}
+function confirmar(texto, botao = "Confirmar") {
+  const p = abrirFolha(`<p class="f-texto">${esc2(texto)}</p>
+    <div class="f-botoes"><button class="f-cancelar">Cancelar</button><button class="f-ok perigo">${esc2(botao)}</button></div>`);
+  $2(".f-cancelar", folhaEl).onclick = () => folhaEl.fechar(false);
+  $2(".f-ok", folhaEl).onclick = () => folhaEl.fechar(true);
+  return p.then(Boolean);
+}
+function escolher(titulo, opcoes) {
+  let grupo = null, html = "";
+  opcoes.forEach((o, i) => {
+    if (o.grupo && o.grupo !== grupo) {
+      grupo = o.grupo;
+      html += `<div class="f-grupo">${esc2(grupo)}</div>`;
+    }
+    html += `<button class="f-opcao${o.perigo ? " perigo" : ""}" data-i="${i}">${esc2(o.rotulo)}</button>`;
+  });
+  const p = abrirFolha(`${titulo ? `<h3>${esc2(titulo)}</h3>` : ""}<div class="f-opcoes">${html || '<p class="f-texto">Nenhuma op\xE7\xE3o.</p>'}</div>`);
+  $2(".f-opcoes", folhaEl).onclick = (e) => {
+    const b = e.target.closest(".f-opcao");
+    if (b) folhaEl.fechar(opcoes[+b.dataset.i].valor);
+  };
+  return p;
+}
+var notas = iniciarNotas($2("#notas"), tentarSenha);
+async function tentarSenha(senha) {
+  const chaves = CONFIG && CONFIG.chaves || [];
+  if (!chaves.length) return false;
+  const res = await Promise.all(chaves.map((c) => decifrar(c, senha)));
+  const cred = res.find(Boolean);
+  if (!cred) return false;
+  const papel = cred.papel === "dono" ? "dono" : "par";
+  if (S.suave && S.nuvem && papel === S.papel) {
+    revelar();
+    return true;
+  }
+  if (S.suave) trancar();
+  abrirApp(cred);
+  return true;
+}
+function travarSuave() {
+  S.suave = true;
+  folhaEl.hidden = true;
+  const v = $2("video", visor);
+  if (v) v.pause();
+  visor.hidden = true;
+  app.hidden = true;
+  cobertura.hidden = true;
+  notas.mostrar();
+}
+function revelar() {
+  S.suave = false;
+  notas.esconder();
+  app.hidden = false;
+  if (S.visor) visor.hidden = false;
+  if (folhaEl.innerHTML) folhaEl.hidden = false;
+  if (ocupado()) manterTelaAcesa(true);
+  if (!ocupado()) aoTerminarTarefa();
+}
+async function abrirApp(cred) {
+  S.papel = cred.papel === "dono" ? "dono" : "par";
+  notas.esconder();
+  app.hidden = false;
+  app.classList.toggle("dono", S.papel === "dono");
+  conteudo.innerHTML = "";
+  carregando("Abrindo\u2026");
+  try {
+    S.nuvem = await Nuvem.conectar(cred, aoMudar);
+  } catch (e) {
+    console.error(e);
+    carregando(null);
+    conteudo.innerHTML = `<div class="vazio"><p>${esc2(msgErro(e))}</p>
+      <button class="botao" id="tentar">Tentar de novo</button></div>`;
+    $2("#tentar").onclick = () => abrirApp(cred);
+    return;
+  }
+  carregando(null);
+  S.aba = "albuns";
+  S.album = null;
+  render();
+}
+function trancar() {
+  S.suave = false;
+  if (S.nuvem) S.nuvem.fechar();
+  S.nuvem = null;
+  S.album = null;
+  S.visor = null;
+  S.conv = null;
+  S.resposta = null;
+  S.filaEnvio = [];
+  for (const k of [...S.urls.keys()]) liberarUrl(k);
+  S.cheios = [];
+  S.baixando.clear();
+  S.ignorarPop = false;
+  manterTelaAcesa(false);
+  conteudo.innerHTML = "";
+  abas.innerHTML = "";
+  $2("#visor-midia").innerHTML = "";
+  $2("#visor-conversa").innerHTML = "";
+  visor.hidden = true;
+  folhaEl.hidden = true;
+  folhaEl.innerHTML = "";
+  fila.hidden = true;
+  carregando(null);
+  app.hidden = true;
+  notas.mostrar();
+  if (history.state) history.replaceState(null, "", location.pathname);
+}
+$2("#trancar").onclick = () => {
+  if (ocupado()) travarSuave();
+  else trancar();
+};
+var travaTela = null;
+var ocupado = () => S.processando || S.baixando.size > 0;
+async function manterTelaAcesa(ligar) {
+  try {
+    if (ligar && !travaTela && navigator.wakeLock && !document.hidden) {
+      travaTela = await navigator.wakeLock.request("screen");
+      travaTela.addEventListener("release", () => {
+        travaTela = null;
+      });
+    } else if (!ligar && travaTela) {
+      await travaTela.release();
+      travaTela = null;
+    }
+  } catch {
+  }
+}
+function aoTerminarTarefa() {
+  if (ocupado()) return;
+  manterTelaAcesa(false);
+  if (S.suave) trancar();
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    if (app.hidden) return;
+    if (S.escolhendo) cobertura.hidden = false;
+    else if (ocupado()) travarSuave();
+    else trancar();
+  } else {
+    cobertura.hidden = true;
+    if (!app.hidden && ocupado()) manterTelaAcesa(true);
+  }
+});
+window.addEventListener("focus", () => {
+  setTimeout(() => {
+    S.escolhendo = false;
+  }, 1500);
+});
+function aoMudar() {
+  if (!S.nuvem) return;
+  if (S.visor) {
+    const f = S.visor.lista[S.visor.idx];
+    const atual = listaDe(S.visor.pasta);
+    if (!S.nuvem.porId(f.nodeId) || !atual.includes(f)) {
+      S.visor.lista = atual;
+      if (!S.visor.lista.length) {
+        fecharVisor();
+        render();
+        return;
+      }
+      S.visor.idx = Math.min(S.visor.idx, S.visor.lista.length - 1);
+      mostrarMidia();
+    }
+  }
+  if (S.conv) atualizarConversa();
+  if (S.aba !== "conversa") render();
+}
+history.scrollRestoration = "manual";
+window.addEventListener("popstate", () => {
+  if (S.ignorarPop) {
+    S.ignorarPop = false;
+    return;
+  }
+  if (!folhaEl.hidden && folhaEl.fechar) {
+    folhaEl.fechar(null);
+    return;
+  }
+  if (S.visor) {
+    fecharVisor(true);
+    render();
+    return;
+  }
+  if (S.album) {
+    S.album = null;
+    render();
+  }
+});
+$2("#voltar").onclick = () => history.back();
+abas.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-aba]");
+  if (!b || !S.nuvem) return;
+  S.aba = b.dataset.aba;
+  S.album = null;
+  if (history.state) history.replaceState(null, "", location.pathname);
+  conteudo.scrollTop = 0;
+  render();
+});
+function abrirAlbum(pasta) {
+  history.pushState({ a: 1 }, "");
+  S.album = pasta;
+  conteudo.scrollTop = 0;
+  render();
+}
+var TITULOS = { albuns: "\xC1lbuns", conversa: "Conversa", privado: "Privado", excluidos: "Exclu\xEDdos" };
+function raizAtual() {
+  return S.aba === "privado" ? S.nuvem.privado : S.nuvem.albuns;
+}
+var TODOS = { todos: true, name: "Todos", nodeId: "todos" };
+function listaDe(pasta) {
+  if (!pasta.todos) return S.nuvem.midias(pasta);
+  return S.nuvem.subpastas(pasta.raiz).flatMap((p) => S.nuvem.midias(p)).sort((a, b) => S.nuvem.data(b) - S.nuvem.data(a));
+}
+function render() {
+  if (!S.nuvem) return;
+  const itensAba = [["albuns", I.album, "\xC1lbuns"], ["conversa", I.chat, "Conversa"]];
+  if (S.papel === "dono") itensAba.push(["privado", I.privado, "Privado"], ["excluidos", I.lixo, "Exclu\xEDdos"]);
+  abas.innerHTML = itensAba.map(([id, ic, nome]) => `<button data-aba="${id}" class="${S.aba === id ? "ativa" : ""}">${ic}<span>${nome}</span></button>`).join("");
+  $2("#voltar").hidden = !S.album;
+  $2("#titulo").textContent = S.album ? S.album.name : TITULOS[S.aba];
+  $2("#acoes").innerHTML = "";
+  fab.hidden = true;
+  if (!S.visor) S.conv = null;
+  if (S.aba === "conversa") return renderConversaLivre();
+  if (S.aba === "excluidos") return renderGrade(S.nuvem.excluidos, true);
+  if (S.album) {
+    if (!S.album.todos && !S.nuvem.porId(S.album.nodeId)) {
+      S.album = null;
+      return render();
+    }
+    return renderGrade(S.album, false);
+  }
+  return renderAlbuns(raizAtual());
+}
+function renderAlbuns(raiz) {
+  const pastas = S.nuvem.subpastas(raiz);
+  const todos = { ...TODOS, raiz };
+  conteudo.className = "conteudo";
+  conteudo.innerHTML = pastas.length ? `<div class="albuns">${[todos, ...pastas].map((p) => {
+    const ms = listaDe(p);
+    return `<button class="album" data-id="${p.nodeId}">
+      <div class="capa">${ms[0] ? imgMini(ms[0]) : ""}</div>
+      <strong>${esc2(p.name)}</strong><small>${ms.length} ${ms.length === 1 ? "item" : "itens"}</small>
+    </button>`;
+  }).join("")}</div>` : `<div class="vazio"><p>${S.aba === "privado" ? "Nenhuma pasta oculta ainda." : "Nenhum \xE1lbum ainda."}</p><p>Toque em + para criar.</p></div>`;
+  conteudo.querySelectorAll(".album").forEach((b) => {
+    b.onclick = () => abrirAlbum(b.dataset.id === "todos" ? todos : S.nuvem.porId(b.dataset.id));
+  });
+  observarMinis();
+  fab.hidden = false;
+  fab.onclick = async () => {
+    const nome = await perguntar(S.aba === "privado" ? "Nova pasta" : "Novo \xE1lbum", "", "Criar");
+    if (!nome) return;
+    try {
+      await S.nuvem.criarAlbum(raiz, nome);
+      render();
+    } catch (e) {
+      toast(msgErro(e));
+    }
+  };
+}
+function imgMini(f) {
+  const chave2 = "mini:" + f.nodeId;
+  const src = S.urls.get(chave2);
+  return `<img data-mini="${f.nodeId}" ${src ? `src="${src}"` : ""} alt="">`;
+}
+function renderGrade(pasta, lixeira) {
+  const ms = listaDe(pasta);
+  conteudo.className = "conteudo";
+  conteudo.innerHTML = ms.length ? `<div class="grade">${ms.map((f, i) => `
+    <button class="item${S.nuvem.ehVideo(f) ? " video" : ""}" data-i="${i}">${imgMini(f)}</button>`).join("")}</div>` : `<div class="vazio"><p>${lixeira ? "Nada por aqui." : "Nenhuma foto ou v\xEDdeo ainda."}</p>${lixeira ? "" : "<p>Toque em + para enviar.</p>"}</div>`;
+  conteudo.querySelectorAll(".item").forEach((b) => {
+    b.onclick = () => abrirVisor(pasta, +b.dataset.i, lixeira);
+  });
+  observarMinis();
+  if (!lixeira && !pasta.todos) {
+    fab.hidden = false;
+    fab.onclick = () => escolherArquivos(pasta);
+    $2("#acoes").innerHTML = `<button id="menu-album" aria-label="Op\xE7\xF5es">${I.menu}</button>`;
+    $2("#menu-album").onclick = () => menuAlbum(pasta);
+  }
+}
+async function menuAlbum(pasta) {
+  const op = await escolher(pasta.name, [
+    { rotulo: "Renomear", valor: "ren" },
+    { rotulo: "Excluir (s\xF3 se estiver vazio)", valor: "del", perigo: true }
+  ]);
+  try {
+    if (op === "ren") {
+      const nome = await perguntar("Renomear", pasta.name);
+      if (nome) {
+        await S.nuvem.renomear(pasta, nome);
+        render();
+      }
+    } else if (op === "del") {
+      if (S.nuvem.midias(pasta).length) return toast("Esvazie o \xE1lbum antes de exclu\xED-lo.");
+      if (await confirmar(`Excluir "${pasta.name}"?`, "Excluir")) {
+        await S.nuvem.apagarAlbumVazio(pasta);
+        history.back();
+      }
+    }
+  } catch (e) {
+    toast(msgErro(e));
+  }
+}
+var filaMini = [];
+var ativosMini = 0;
+var obsMini = new IntersectionObserver((ents) => {
+  for (const e of ents) if (e.isIntersecting) {
+    obsMini.unobserve(e.target);
+    filaMini.push(e.target);
+  }
+  proximaMini();
+}, { rootMargin: "300px" });
+function observarMinis() {
+  conteudo.querySelectorAll("img[data-mini]:not([src])").forEach((img) => obsMini.observe(img));
+}
+function proximaMini() {
+  while (ativosMini < 6 && filaMini.length) {
+    const img = filaMini.shift();
+    if (!img.isConnected || !S.nuvem) continue;
+    ativosMini++;
+    carregarMini(img).finally(() => {
+      ativosMini--;
+      proximaMini();
+    });
+  }
+}
+async function carregarMini(img) {
+  const f = S.nuvem.porId(img.dataset.mini);
+  if (!f) return;
+  const blob = await S.nuvem.miniatura(f);
+  if (!S.nuvem) return;
+  const url = blob ? urlDe("mini:" + f.nodeId, () => blob) : null;
+  document.querySelectorAll(`img[data-mini="${f.nodeId}"]`).forEach((el) => {
+    if (url) el.src = url;
+    else el.parentElement.classList.add("sem-mini");
+  });
+}
+function escolherArquivos(pasta) {
+  const comprimir = localStorage.getItem("comprimir") !== "0";
+  abrirFolha(`
+    <h3>Enviar para "${esc2(pasta.name)}"</h3>
+    <label class="f-chave"><span>Comprimir fotos e v\xEDdeos<small>Abre bem mais r\xE1pido. Desligue para enviar o original.</small></span>
+      <input type="checkbox" id="chave-comprimir" ${comprimir ? "checked" : ""}></label>
+    <button class="botao largo" id="btn-escolher">Escolher fotos e v\xEDdeos</button>`);
+  $2("#chave-comprimir").onchange = (e) => localStorage.setItem("comprimir", e.target.checked ? "1" : "0");
+  $2("#btn-escolher").onclick = () => {
+    folhaEl.fechar(null);
+    S.escolhendo = true;
+    seletor.value = "";
+    seletor.onchange = () => {
+      S.escolhendo = false;
+      const arqs = [...seletor.files];
+      if (arqs.length) enfileirar(arqs, pasta);
+    };
+    seletor.click();
+  };
+}
+function enfileirar(arqs, pasta) {
+  for (const a of arqs) S.filaEnvio.push({ a, pasta });
+  if (!S.processando) processarFila();
+}
+function statusFila(texto, p) {
+  fila.hidden = false;
+  const rest = S.filaEnvio.length;
+  $2(".fila-texto", fila).textContent = `${texto}${p != null ? ` ${Math.round(p * 100)}%` : ""}${rest ? ` \xB7 mais ${rest}` : ""}`;
+  $2(".fila-barra i", fila).style.width = `${Math.round((p || 0) * 100)}%`;
+}
+async function processarFila() {
+  S.processando = true;
+  manterTelaAcesa(true);
+  let ok = 0, falhas = 0;
+  while (S.filaEnvio.length && S.nuvem) {
+    const { a, pasta } = S.filaEnvio.shift();
+    const video = ehVideo(a);
+    try {
+      statusFila(video ? "Preparando v\xEDdeo" : "Preparando foto", null);
+      const comprimir = localStorage.getItem("comprimir") !== "0";
+      const prep = video ? await prepararVideo(a, comprimir, (et, p) => statusFila(et, p)) : await prepararFoto(a, comprimir);
+      if (!S.nuvem) break;
+      statusFila("Enviando", 0);
+      await S.nuvem.enviar(pasta, prep, (p) => statusFila("Enviando", p));
+      ok++;
+    } catch (e) {
+      console.error(e);
+      falhas++;
+      if (S.nuvem) toast("Falha ao enviar: " + msgErro(e));
+    }
+  }
+  S.processando = false;
+  fila.hidden = true;
+  if (S.nuvem) {
+    if (ok) toast(`${ok} ${ok === 1 ? "item enviado" : "itens enviados"}${falhas ? ` \xB7 ${falhas} com falha` : ""}`);
+    render();
+  }
+  aoTerminarTarefa();
+}
+function abrirVisor(pasta, idx, lixeira) {
+  S.visor = { pasta, lista: listaDe(pasta), idx, lixeira };
+  history.pushState({ v: 1 }, "");
+  visor.hidden = false;
+  visor.classList.remove("limpo");
+  $2("#visor-coment").hidden = lixeira;
+  $2("#visor-menu").hidden = lixeira;
+  $2("#visor-restaurar").hidden = !lixeira;
+  $2("#visor-excluir").setAttribute("aria-label", lixeira ? "Apagar de vez" : "Excluir");
+  mostrarMidia();
+}
+function fecharVisor(porHistorico) {
+  if (!S.visor) return;
+  const midia = $2("#visor-midia");
+  const v = $2("video", midia);
+  if (v) v.pause();
+  midia.innerHTML = "";
+  fecharComentarios();
+  S.visor = null;
+  S.conv = null;
+  S.resposta = null;
+  visor.hidden = true;
+  if (!porHistorico && history.state && history.state.v) {
+    S.ignorarPop = true;
+    history.back();
+  }
+}
+$2("#visor-fechar").onclick = () => {
+  fecharVisor();
+  render();
+};
+$2("#visor-ant").onclick = () => passar(-1);
+$2("#visor-prox").onclick = () => passar(1);
+$2("#visor-menu").onclick = () => acaoMidia("menu");
+$2("#visor-excluir").onclick = () => acaoMidia(S.visor && S.visor.lixeira ? "apagar" : "excluir");
+$2("#visor-restaurar").onclick = () => acaoMidia("restaurar");
+$2("#visor-coment").onclick = () => {
+  if ($2("#visor-conversa").hidden) abrirComentarios();
+  else fecharComentarios();
+};
+function toqueSimples(e) {
+  if (e.target.tagName === "VIDEO") return;
+  if (!$2("#visor-conversa").hidden) return fecharComentarios();
+  visor.classList.toggle("limpo");
+}
+function abrirComentarios() {
+  const vz = S.visor;
+  if (!vz || vz.lixeira) return;
+  const caixa = $2("#visor-conversa");
+  caixa.hidden = false;
+  caixa.innerHTML = `<div class="v-conv-topo"><span>Coment\xE1rios</span>
+    <button class="icone" id="conv-fechar" aria-label="Fechar">${I.fechar}</button></div><div class="v-conv"></div>`;
+  $2("#conv-fechar").onclick = fecharComentarios;
+  const area = $2(".v-conv", caixa);
+  area.style.cssText = "flex:1;display:flex;flex-direction:column;min-height:0";
+  montarConversa(area, vz.lista[vz.idx].nodeId);
+}
+function fecharComentarios() {
+  const caixa = $2("#visor-conversa");
+  caixa.hidden = true;
+  caixa.innerHTML = "";
+  if (S.visor) S.conv = null;
+  S.resposta = null;
+}
+async function contarComentarios(f) {
+  const qtd = $2("#visor-qtd");
+  qtd.hidden = true;
+  if (!S.nuvem.arquivosConversa(f.nodeId).length) return;
+  try {
+    const n = (await S.nuvem.lerConversa(f.nodeId)).length;
+    if (S.visor && S.visor.lista[S.visor.idx] === f && n) {
+      qtd.textContent = n > 99 ? "99+" : n;
+      qtd.hidden = false;
+    }
+  } catch {
+  }
+}
+function passar(d) {
+  if (!S.visor) return;
+  const n = S.visor.idx + d;
+  if (n < 0 || n >= S.visor.lista.length) return;
+  S.visor.idx = n;
+  mostrarMidia();
+}
+var Z = { s: 1, x: 0, y: 0, pts: /* @__PURE__ */ new Map(), pinca: null, arrasto: null, ultimoToque: 0, timerToque: null };
+var alvoZoom = () => $2("#visor-midia img:not(.previa), #visor-midia video");
+var distancia = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+function limitarZoom() {
+  const el = alvoZoom();
+  if (!el) return;
+  const mx = Math.max(0, (el.offsetWidth * Z.s - el.offsetWidth) / 2);
+  const my = Math.max(0, (el.offsetHeight * Z.s - el.offsetHeight) / 2);
+  Z.x = Math.min(mx, Math.max(-mx, Z.x));
+  Z.y = Math.min(my, Math.max(-my, Z.y));
+}
+function aplicarZoom(animar) {
+  const el = alvoZoom();
+  if (!el) return;
+  limitarZoom();
+  el.style.transition = animar ? "transform .2s" : "none";
+  el.style.transform = Z.s === 1 ? "" : `translate(${Z.x}px, ${Z.y}px) scale(${Z.s})`;
+}
+function zoomEm(px, py, novo) {
+  const r = $2("#visor-midia").getBoundingClientRect();
+  const cx = px - (r.left + r.width / 2), cy = py - (r.top + r.height / 2);
+  Z.x = cx - (cx - Z.x) * (novo / Z.s);
+  Z.y = cy - (cy - Z.y) * (novo / Z.s);
+  Z.s = novo;
+}
+(() => {
+  const m = $2("#visor-midia");
+  m.addEventListener("pointerdown", (e) => {
+    Z.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (Z.pts.size === 2) {
+      const [a, b] = [...Z.pts.values()];
+      Z.pinca = { d: distancia(a, b) || 1, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
+      Z.arrasto = null;
+    } else if (Z.pts.size === 1) {
+      Z.arrasto = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: Date.now(), moveu: false };
+    }
+  });
+  m.addEventListener("pointermove", (e) => {
+    if (!Z.pts.has(e.pointerId)) return;
+    Z.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (Z.pts.size >= 2 && Z.pinca) {
+      const [a, b] = [...Z.pts.values()];
+      const d = distancia(a, b), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+      const novo = Math.min(5, Math.max(1, Z.s * (d / Z.pinca.d)));
+      zoomEm(Z.pinca.cx, Z.pinca.cy, novo);
+      Z.x += cx - Z.pinca.cx;
+      Z.y += cy - Z.pinca.cy;
+      Z.pinca = { d, cx, cy };
+      aplicarZoom();
+    } else if (Z.arrasto) {
+      const g = Z.arrasto;
+      if (Math.hypot(e.clientX - g.x0, e.clientY - g.y0) > 10) g.moveu = true;
+      if (Z.s > 1) {
+        Z.x += e.clientX - g.x;
+        Z.y += e.clientY - g.y;
+        aplicarZoom();
+      }
+      g.x = e.clientX;
+      g.y = e.clientY;
+    }
+  });
+  const soltar = (e) => {
+    if (!Z.pts.has(e.pointerId)) return;
+    Z.pts.delete(e.pointerId);
+    if (Z.pts.size < 2) Z.pinca = null;
+    if (Z.s < 1.05 && Z.s !== 1) {
+      Z.s = 1;
+      aplicarZoom(true);
+    }
+    if (Z.pts.size === 1) {
+      const [p] = [...Z.pts.values()];
+      Z.arrasto = { x0: p.x, y0: p.y, x: p.x, y: p.y, t: Date.now(), moveu: true };
+      return;
+    }
+    const g = Z.arrasto;
+    Z.arrasto = null;
+    if (!g || e.type === "pointercancel") return;
+    const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+    if (g.moveu) {
+      if (Z.s === 1 && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) passar(dx < 0 ? 1 : -1);
+      return;
+    }
+    if (Date.now() - g.t > 400) return;
+    const agora = Date.now();
+    if (agora - Z.ultimoToque < 300) {
+      clearTimeout(Z.timerToque);
+      Z.ultimoToque = 0;
+      if (Z.s > 1) {
+        Z.s = 1;
+        Z.x = 0;
+        Z.y = 0;
+      } else zoomEm(e.clientX, e.clientY, 2.5);
+      aplicarZoom(true);
+    } else {
+      Z.ultimoToque = agora;
+      clearTimeout(Z.timerToque);
+      Z.timerToque = setTimeout(() => toqueSimples(e), 300);
+    }
+  };
+  m.addEventListener("pointerup", soltar);
+  m.addEventListener("pointercancel", soltar);
+})();
+function baixarCheio(f, aoProgresso) {
+  if (!S.baixando.has(f.nodeId)) {
+    const p = S.nuvem.baixar(f, (x) => {
+      const cb = S.baixando.get(f.nodeId)?.cb;
+      if (cb) cb(x);
+    }).finally(() => {
+      S.baixando.delete(f.nodeId);
+      aoTerminarTarefa();
+    });
+    S.baixando.set(f.nodeId, Object.assign(p, { cb: aoProgresso }));
+    manterTelaAcesa(true);
+  } else {
+    S.baixando.get(f.nodeId).cb = aoProgresso;
+  }
+  return S.baixando.get(f.nodeId);
+}
+function guardarCheio(chave2) {
+  S.cheios = S.cheios.filter((c) => c !== chave2);
+  S.cheios.push(chave2);
+  while (S.cheios.length > 4) liberarUrl(S.cheios.shift());
+}
+async function mostrarMidia() {
+  const vz = S.visor;
+  if (!vz) return;
+  const f = vz.lista[vz.idx];
+  const midia = $2("#visor-midia");
+  const antigo = $2("video", midia);
+  if (antigo) antigo.pause();
+  Z.s = 1;
+  Z.x = 0;
+  Z.y = 0;
+  $2("#visor-pos").textContent = `${vz.idx + 1} de ${vz.lista.length}`;
+  $2("#visor-ant").disabled = vz.idx === 0;
+  $2("#visor-prox").disabled = vz.idx === vz.lista.length - 1;
+  $2("#visor-data").textContent = new Date(S.nuvem.data(f)).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+  if (!$2("#visor-conversa").hidden) fecharComentarios();
+  if (vz.lixeira) $2("#visor-qtd").hidden = true;
+  else contarComentarios(f);
+  const chave2 = "cheio:" + f.nodeId;
+  const video = S.nuvem.ehVideo(f);
+  const mostrar = (url) => {
+    midia.innerHTML = video ? `<video src="${url}" controls playsinline autoplay></video>` : `<img src="${url}" alt="">`;
+  };
+  if (S.urls.has(chave2)) {
+    guardarCheio(chave2);
+    mostrar(S.urls.get(chave2));
+    return;
+  }
+  midia.innerHTML = `<img class="previa" alt="" hidden>
+    <div class="progresso"><span>Carregando\u2026</span><div class="fila-barra"><i></i></div></div>`;
+  const pintarPrevia = (url) => {
+    const im = $2("img.previa", midia);
+    if (im && url && S.visor === vz && vz.lista[vz.idx] === f) {
+      im.src = url;
+      im.hidden = false;
+    }
+  };
+  if (S.urls.has("mini:" + f.nodeId)) pintarPrevia(S.urls.get("mini:" + f.nodeId));
+  else S.nuvem.miniatura(f).then((b) => {
+    if (b && S.nuvem) pintarPrevia(urlDe("mini:" + f.nodeId, () => b));
+  });
+  preCarregarVizinhos(vz);
+  try {
+    const blob = await baixarCheio(f, (p) => {
+      if (S.visor !== vz || vz.lista[vz.idx] !== f) return;
+      const pr = $2(".progresso", midia);
+      if (pr) {
+        $2("span", pr).textContent = `Carregando ${Math.round(p * 100)}%`;
+        $2("i", pr).style.width = `${p * 100}%`;
+      }
+    });
+    if (!S.nuvem) return;
+    urlDe(chave2, () => blob);
+    guardarCheio(chave2);
+    if (S.visor === vz && vz.lista[vz.idx] === f) mostrar(S.urls.get(chave2));
+  } catch (e) {
+    console.error(e);
+    if (S.visor === vz && vz.lista[vz.idx] === f) midia.innerHTML = `<div class="progresso"><span>${esc2(msgErro(e))}</span></div>`;
+  }
+}
+async function preCarregarVizinhos(vz) {
+  for (const i of [vz.idx + 1, vz.idx - 1]) {
+    const g = vz.lista[i];
+    if (!g || S.nuvem.ehVideo(g) || S.baixando.has(g.nodeId)) continue;
+    try {
+      if (!await S.nuvem.temNoAparelho(g)) S.nuvem.baixar(g).catch(() => {
+      });
+    } catch {
+    }
+  }
+}
+async function acaoMidia(acao) {
+  const vz = S.visor;
+  if (!vz) return;
+  const f = vz.lista[vz.idx];
+  let op = acao;
+  if (acao === "menu") op = await escolher("", [{ rotulo: "Mover para\u2026", valor: "mover" }]);
+  if (!op) return;
+  const tipo = S.nuvem.ehVideo(f) ? "este v\xEDdeo" : "esta foto";
+  try {
+    if (op === "mover") {
+      const destinos = S.nuvem.subpastas(S.nuvem.albuns).map((p) => ({ rotulo: p.name, valor: p, grupo: "\xC1lbuns" }));
+      if (S.papel === "dono") {
+        destinos.push(...S.nuvem.subpastas(S.nuvem.privado).map((p) => ({ rotulo: p.name, valor: p, grupo: "Privado" })));
+      }
+      const dest = await escolher("Mover para", destinos.filter((d) => d.valor !== f.parent));
+      if (!dest) return;
+      await S.nuvem.mover(f, dest);
+      toast(`Movido para "${dest.name}"`);
+    } else if (op === "excluir") {
+      if (!await confirmar(`Excluir ${tipo}? Some para os dois.`, "Excluir")) return;
+      await S.nuvem.excluir(f);
+      toast("Exclu\xEDdo");
+    } else if (op === "restaurar") {
+      await S.nuvem.restaurar(f);
+      toast("Restaurado");
+    } else if (op === "apagar") {
+      if (!await confirmar(`Apagar ${tipo} de vez? Vai para a lixeira do MEGA.`, "Apagar")) return;
+      await S.nuvem.apagarDeVez(f);
+      liberarUrl("cheio:" + f.nodeId);
+      liberarUrl("mini:" + f.nodeId);
+      toast("Apagado");
+    }
+    if (S.visor !== vz) return;
+    vz.lista = vz.lista.filter((x) => x !== f);
+    if (!vz.lista.length) {
+      fecharVisor();
+      render();
+      return;
+    }
+    vz.idx = Math.min(vz.idx, vz.lista.length - 1);
+    mostrarMidia();
+  } catch (e) {
+    toast(msgErro(e));
+  }
+}
+function renderConversaLivre() {
+  conteudo.className = "conteudo cheio";
+  conteudo.innerHTML = '<div class="conv-livre"></div>';
+  montarConversa($2(".conv-livre", conteudo), "livre");
+}
+function montarConversa(cont, id) {
+  S.resposta = null;
+  cont.innerHTML = `
+    <div class="msgs"><p class="msgs-vazio">Carregando\u2026</p></div>
+    <div class="resp" hidden><span></span><button type="button" aria-label="Cancelar">${I.fechar}</button></div>
+    <form class="digitar">
+      <textarea rows="1" placeholder="${id === "livre" ? "Mensagem" : "Comentar"}" enterkeyhint="enter"></textarea>
+      <button aria-label="Enviar">${I.enviar}</button>
+    </form>`;
+  S.conv = { id, cont };
+  const ta = $2("textarea", cont);
+  ta.addEventListener("input", () => {
+    ta.style.height = "auto";
+    ta.style.height = Math.min(ta.scrollHeight, 120) + "px";
+  });
+  ta.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $2(".digitar", cont).requestSubmit();
+  });
+  $2(".resp button", cont).onclick = () => definirResposta(null);
+  $2(".msgs", cont).addEventListener("click", (e) => {
+    const b = e.target.closest(".bolha");
+    if (b && !b.classList.contains("pendente")) definirResposta(b.dataset.id);
+  });
+  $2(".digitar", cont).onsubmit = (e) => {
+    e.preventDefault();
+    enviarMensagem();
+  };
+  atualizarConversa(true);
+}
+function definirResposta(mid) {
+  const c = S.conv;
+  if (!c) return;
+  S.resposta = mid;
+  const bar = $2(".resp", c.cont);
+  const m = mid && (c.msgs || []).find((x) => x.id === mid);
+  bar.hidden = !m;
+  if (m) {
+    $2("span", bar).textContent = m.t.slice(0, 80);
+    $2("textarea", c.cont).focus();
+  }
+}
+function horaMsg(ts) {
+  const d = new Date(ts), hoje = /* @__PURE__ */ new Date();
+  const h = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  return d.toDateString() === hoje.toDateString() ? h : `${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} ${h}`;
+}
+function desenharMsgs(c, msgs, pendentes = []) {
+  const box = $2(".msgs", c.cont);
+  const perto = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  const todas = [...msgs, ...pendentes];
+  const porId = new Map(todas.map((m) => [m.id, m]));
+  box.innerHTML = todas.length ? todas.map((m) => {
+    const r = m.r && porId.get(m.r);
+    return `<div class="bolha ${m.a === S.papel ? "minha" : "outra"}${pendentes.includes(m) ? " pendente" : ""}" data-id="${m.id}">
+      ${r ? `<div class="citacao">${esc2(r.t.slice(0, 80))}</div>` : ""}
+      <div class="txt">${esc2(m.t)}</div><small>${horaMsg(m.ts)}</small></div>`;
+  }).join("") : `<p class="msgs-vazio">${c.id === "livre" ? "Nenhuma mensagem ainda." : "Nenhum coment\xE1rio."}</p>`;
+  if (perto || pendentes.length) box.scrollTop = box.scrollHeight;
+}
+async function atualizarConversa(primeira) {
+  const c = S.conv;
+  if (!c || !S.nuvem) return;
+  try {
+    const msgs = await S.nuvem.lerConversa(c.id);
+    if (S.conv !== c) return;
+    c.msgs = msgs;
+    desenharMsgs(c, msgs, c.pendentes || []);
+    if (primeira) {
+      const box = $2(".msgs", c.cont);
+      box.scrollTop = box.scrollHeight;
+    }
+  } catch (e) {
+    if (S.conv === c) $2(".msgs", c.cont).innerHTML = `<p class="msgs-vazio">${esc2(msgErro(e))}</p>`;
+  }
+}
+async function enviarMensagem() {
+  const c = S.conv;
+  if (!c) return;
+  const ta = $2("textarea", c.cont);
+  const t = ta.value.trim();
+  if (!t) return;
+  const msg = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), ts: Date.now(), a: S.papel, t, r: S.resposta || null };
+  ta.value = "";
+  ta.style.height = "auto";
+  definirResposta(null);
+  c.pendentes = [...c.pendentes || [], msg];
+  desenharMsgs(c, c.msgs || [], c.pendentes);
+  try {
+    const msgs = await S.nuvem.enviarMensagem(c.id, msg);
+    c.pendentes = c.pendentes.filter((m) => m !== msg);
+    if (S.conv === c) {
+      c.msgs = msgs;
+      desenharMsgs(c, msgs, c.pendentes);
+    }
+  } catch (e) {
+    c.pendentes = c.pendentes.filter((m) => m !== msg);
+    if (S.conv === c) {
+      desenharMsgs(c, c.msgs || [], c.pendentes);
+      if (!ta.value) ta.value = t;
+    }
+    toast("N\xE3o enviou: " + msgErro(e));
+  }
+}
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("sw.js").catch(() => {
+  });
+}
+</script>
 </body>
 </html>
