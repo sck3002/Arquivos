@@ -29,3 +29,25 @@ export async function decifrar(pac, senha) {
     return null;
   }
 }
+
+// Sessão do MEGA guardada no aparelho, cifrada com um segredo que só existe
+// depois que a senha do app abre a credencial (sem senha, não dá para ler).
+async function chaveSegredo(segredo) {
+  const h = await crypto.subtle.digest('SHA-256', te.encode(segredo));
+  return crypto.subtle.importKey('raw', h, 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+
+export async function cifrarRapido(obj, segredo) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await chaveSegredo(segredo), te.encode(JSON.stringify(obj))));
+  return { i: b64(iv), c: b64(c) };
+}
+
+export async function decifrarRapido(pac, segredo) {
+  try {
+    const p = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: ub64(pac.i) }, await chaveSegredo(segredo), ub64(pac.c));
+    return JSON.parse(td.decode(p));
+  } catch {
+    return null;
+  }
+}

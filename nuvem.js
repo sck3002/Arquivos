@@ -16,13 +16,39 @@ const MIME = {
 };
 const SEP = '~'; // separa a pasta de origem do nome nas mídias excluídas
 
+import { cifrarRapido, decifrarRapido } from './cripto.js';
+
 const ext = (nome) => (nome.split('.').pop() || '').toLowerCase();
 const nomeReal = (nome) => (nome.includes(SEP) ? nome.slice(nome.indexOf(SEP) + 1) : nome);
 
 export class Nuvem {
   static async conectar({ email, senha, pasta }, aoMudar) {
     const { Storage } = await import('./megajs.mjs');
-    const st = await new Storage({ email, password: senha, keepalive: true, autoload: true }).ready;
+    const chaveLocal = 'nt_s';
+    const segredo = `${email}|${senha}|sessao`;
+    let st = null;
+    // 1) tenta reaproveitar a sessão salva (bem mais rápido que um login completo)
+    try {
+      const salvo = JSON.parse(localStorage.getItem(chaveLocal) || 'null');
+      const sess = salvo && (await decifrarRapido(salvo, segredo));
+      if (sess) {
+        st = Storage.fromJSON({ ...sess, options: { keepalive: true } });
+        await st.reload();
+      }
+    } catch (e) {
+      console.warn('sessão salva não serviu', e);
+      try { st && st.close(); } catch { /* ignora */ }
+      st = null;
+    }
+    // 2) login completo e salva a sessão para as próximas vezes
+    if (!st) {
+      st = await new Storage({ email, password: senha, keepalive: true, autoload: true }).ready;
+      try {
+        const j = st.toJSON();
+        const sess = { key: j.key, sid: j.sid, name: j.name, user: j.user }; // nunca guarda e-mail/senha
+        localStorage.setItem(chaveLocal, JSON.stringify(await cifrarRapido(sess, segredo)));
+      } catch { /* ignora */ }
+    }
     const n = new Nuvem(st);
     await n.preparar(pasta || 'Arquivos');
     let t = null;

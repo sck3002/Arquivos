@@ -117,8 +117,32 @@ async function tentarSenha(senha) {
   const res = await Promise.all(chaves.map((c) => decifrar(c, senha)));
   const cred = res.find(Boolean);
   if (!cred) return false;
+  const papel = cred.papel === 'dono' ? 'dono' : 'par';
+  if (S.suave && S.nuvem && papel === S.papel) { revelar(); return true; }
+  if (S.suave) trancar();
   abrirApp(cred);
   return true;
+}
+
+// trava "suave": esconde tudo atrás das Notas, mas mantém envios/carregamentos rodando
+function travarSuave() {
+  S.suave = true;
+  folhaEl.hidden = true;
+  const v = $('video', visor); if (v) v.pause();
+  visor.hidden = true;
+  app.hidden = true;
+  cobertura.hidden = true;
+  notas.mostrar();
+}
+
+function revelar() {
+  S.suave = false;
+  notas.esconder();
+  app.hidden = false;
+  if (S.visor) visor.hidden = false;
+  if (folhaEl.innerHTML) folhaEl.hidden = false;
+  if (ocupado()) manterTelaAcesa(true);
+  if (!ocupado()) aoTerminarTarefa();
 }
 
 async function abrirApp(cred) {
@@ -144,11 +168,13 @@ async function abrirApp(cred) {
 }
 
 function trancar() {
+  S.suave = false;
   if (S.nuvem) S.nuvem.fechar();
   S.nuvem = null; S.album = null; S.visor = null; S.conv = null; S.resposta = null;
   S.filaEnvio = [];
   for (const k of [...S.urls.keys()]) liberarUrl(k);
   S.cheios = []; S.baixando.clear(); S.ignorarPop = false;
+  manterTelaAcesa(false);
   conteudo.innerHTML = ''; abas.innerHTML = ''; $('#visor-midia').innerHTML = ''; $('#visor-conversa').innerHTML = '';
   visor.hidden = true; folhaEl.hidden = true; folhaEl.innerHTML = ''; fila.hidden = true;
   carregando(null);
@@ -157,18 +183,40 @@ function trancar() {
   if (history.state) history.replaceState(null, '', location.pathname);
 }
 
-$('#trancar').onclick = async () => {
-  if (S.processando && !(await confirmar('Há envios em andamento. Fechar mesmo assim?', 'Fechar'))) return;
-  trancar();
-};
+$('#trancar').onclick = () => { if (ocupado()) travarSuave(); else trancar(); };
+
+// ---------------------------------------------------------------- tela acesa durante envios e carregamentos
+let travaTela = null;
+const ocupado = () => S.processando || S.baixando.size > 0;
+
+async function manterTelaAcesa(ligar) {
+  try {
+    if (ligar && !travaTela && navigator.wakeLock && !document.hidden) {
+      travaTela = await navigator.wakeLock.request('screen');
+      travaTela.addEventListener('release', () => { travaTela = null; });
+    } else if (!ligar && travaTela) {
+      await travaTela.release();
+      travaTela = null;
+    }
+  } catch { /* aparelho sem suporte: segue normal */ }
+}
+
+// chamado quando um envio ou carregamento termina
+function aoTerminarTarefa() {
+  if (ocupado()) return;
+  manterTelaAcesa(false);
+  if (S.suave) trancar();
+}
 
 document.addEventListener('visibilitychange', () => {
-  if (app.hidden) return;
   if (document.hidden) {
-    if (S.escolhendo || S.processando) cobertura.hidden = false;
+    if (app.hidden) return;
+    if (S.escolhendo) cobertura.hidden = false;   // escolhendo arquivos: volta direto
+    else if (ocupado()) travarSuave();            // tarefa rodando: esconde e pede a senha de novo
     else trancar();
   } else {
     cobertura.hidden = true;
+    if (!app.hidden && ocupado()) manterTelaAcesa(true);
   }
 });
 
@@ -377,6 +425,7 @@ function statusFila(texto, p) {
 
 async function processarFila() {
   S.processando = true;
+  manterTelaAcesa(true);
   let ok = 0, falhas = 0;
   while (S.filaEnvio.length && S.nuvem) {
     const { a, pasta } = S.filaEnvio.shift();
@@ -397,10 +446,11 @@ async function processarFila() {
   }
   S.processando = false;
   fila.hidden = true;
-  if (!S.nuvem) return;
-  if (ok) toast(`${ok} ${ok === 1 ? 'item enviado' : 'itens enviados'}${falhas ? ` · ${falhas} com falha` : ''}`);
-  render();
-  if (document.hidden) trancar();
+  if (S.nuvem) {
+    if (ok) toast(`${ok} ${ok === 1 ? 'item enviado' : 'itens enviados'}${falhas ? ` · ${falhas} com falha` : ''}`);
+    render();
+  }
+  aoTerminarTarefa();
 }
 
 // ---------------------------------------------------------------- visor
@@ -449,8 +499,9 @@ function passar(d) {
 function baixarCheio(f, aoProgresso) {
   if (!S.baixando.has(f.nodeId)) {
     const p = S.nuvem.baixar(f, (x) => { const cb = S.baixando.get(f.nodeId)?.cb; if (cb) cb(x); })
-      .finally(() => S.baixando.delete(f.nodeId));
+      .finally(() => { S.baixando.delete(f.nodeId); aoTerminarTarefa(); });
     S.baixando.set(f.nodeId, Object.assign(p, { cb: aoProgresso }));
+    manterTelaAcesa(true);
   } else {
     S.baixando.get(f.nodeId).cb = aoProgresso;
   }
