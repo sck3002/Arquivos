@@ -150,6 +150,22 @@ html, body { touch-action: pan-x pan-y; }
 .giro { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #333; border-top-color: #4f7cff; animation: giro .8s linear infinite; }
 @keyframes giro { to { transform: rotate(360deg); } }
 #cobertura { position: fixed; inset: 0; z-index: 100; background: #fbf8f1; }
+
+/* comentários: selos e avisos */
+.ic-p { width: 13px; height: 13px; }
+.qtd { position: absolute; left: 5px; bottom: 5px; display: flex; align-items: center; gap: 3px; padding: 2px 6px; border-radius: 10px; background: rgba(0,0,0,.6); color: #fff; font-size: 11px; font-weight: 600; }
+.qtd.nova { background: #4f7cff; }
+#visor-qtd { background: #555; }
+#visor-qtd.nova { background: #4f7cff; }
+.ponto { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: #4f7cff; box-shadow: 0 0 0 2px #111113; }
+.capa { position: relative; }
+.capa .ponto { top: 8px; right: 8px; width: 12px; height: 12px; box-shadow: 0 0 0 2px #fff, 0 1px 4px rgba(0,0,0,.6); }
+#abas button { position: relative; }
+#abas .ponto { top: 6px; left: calc(50% + 6px); width: 8px; height: 8px; }
+.aviso-novos { width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px 14px; margin-bottom: 14px; border-radius: 10px; background: #1d2a4d; color: #dfe6ff; font-size: 14px; text-align: left; }
+.aviso-novos .ic-p { width: 18px; height: 18px; color: #4f7cff; }
+.aviso-novos span { flex: 1; }
+.aviso-novos b { color: #8fb0ff; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -794,6 +810,9 @@ var Nuvem = class _Nuvem {
     this.cacheConversa.set(id, { chave: chave2, msgs });
     return msgs;
   }
+  idsComConversa() {
+    return new Set((this.conversas.children || []).map((c) => c.name).filter((n) => n.endsWith(".json")).map((n) => n.slice(0, -5)));
+  }
   qtdComentarios(id) {
     const c = this.cacheConversa.get(id);
     return c ? c.msgs.length : null;
@@ -821,6 +840,7 @@ var I = {
   trancar: svg("M7 11V8a5 5 0 0110 0v3M5 11h14v10H5z"),
   album: svg("M3 6h7l2 2h9v11H3z"),
   chat: svg("M4 5h16v11H9l-5 4z"),
+  chatP: '<svg viewBox="0 0 24 24" class="ic-p" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>',
   privado: svg("M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zm10-3a3 3 0 100 6 3 3 0 000-6z"),
   lixo: svg("M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"),
   fechar: svg("M6 6l12 12M18 6L6 18"),
@@ -992,7 +1012,9 @@ async function abrirApp(cred) {
   carregando(null);
   S.aba = "albuns";
   S.album = null;
+  QTD.clear();
   render();
+  atualizarContagens();
 }
 function trancar() {
   S.suave = false;
@@ -1080,6 +1102,111 @@ function aoMudar() {
   }
   if (S.conv) atualizarConversa();
   if (S.aba !== "conversa") render();
+  atualizarContagens();
+}
+var QTD = /* @__PURE__ */ new Map();
+var chaveVistos = () => "nt_v_" + S.papel;
+function lerVistos() {
+  try {
+    return JSON.parse(localStorage.getItem(chaveVistos()));
+  } catch {
+    return null;
+  }
+}
+function marcarVisto(id, msgs) {
+  const v = lerVistos() || {};
+  v[id] = Date.now();
+  try {
+    localStorage.setItem(chaveVistos(), JSON.stringify(v));
+  } catch {
+  }
+  const q = QTD.get(id);
+  const total = msgs ? msgs.length : q ? q.total : 0;
+  if (q && q.novos === 0 && q.total === total) return;
+  QTD.set(id, { total, novos: 0 });
+  pintarContagens();
+}
+var contando = false;
+var recontar = false;
+async function atualizarContagens() {
+  if (!S.nuvem) return;
+  if (contando) {
+    recontar = true;
+    return;
+  }
+  contando = true;
+  try {
+    let v = lerVistos();
+    const primeiraVez = !v;
+    if (!v) v = {};
+    const ids = [...S.nuvem.idsComConversa()];
+    for (const id of [...QTD.keys()]) if (!ids.includes(id)) QTD.delete(id);
+    let i = 0;
+    const trabalhador = async () => {
+      while (i < ids.length && S.nuvem) {
+        const id = ids[i++];
+        try {
+          const msgs = await S.nuvem.lerConversa(id);
+          const base = v[id] || v._base || 0;
+          const novos = primeiraVez ? 0 : msgs.filter((m) => m.a !== S.papel && m.ts > base).length;
+          QTD.set(id, { total: msgs.length, novos });
+        } catch {
+        }
+      }
+    };
+    await Promise.all([trabalhador(), trabalhador(), trabalhador(), trabalhador()]);
+    if (primeiraVez) {
+      v._base = Date.now();
+      try {
+        localStorage.setItem(chaveVistos(), JSON.stringify(v));
+      } catch {
+      }
+    }
+    pintarContagens();
+  } finally {
+    contando = false;
+    if (recontar) {
+      recontar = false;
+      atualizarContagens();
+    }
+  }
+}
+function midiasComNovos() {
+  if (!S.nuvem) return [];
+  const areas = [S.nuvem.albuns];
+  if (S.papel === "dono") areas.push(S.nuvem.privado);
+  const out = [];
+  for (const [id, q] of QTD) {
+    if (id === "livre" || !q.novos) continue;
+    const f = S.nuvem.porId(id);
+    if (f && !f.directory && f.parent && areas.includes(f.parent.parent)) out.push(f);
+  }
+  return out.sort((a, b) => S.nuvem.data(b) - S.nuvem.data(a));
+}
+function seloComentarios(id) {
+  const q = QTD.get(id);
+  if (!q || !q.total) return "";
+  return `<span class="qtd${q.novos ? " nova" : ""}">${I.chatP}${q.total}</span>`;
+}
+function pintarContagens() {
+  if (!S.nuvem) return;
+  if (S.aba === "conversa") pintarAbas();
+  else render();
+  if (S.visor) pintarSeloVisor();
+}
+function pintarSeloVisor() {
+  const vz = S.visor;
+  const qtd = $2("#visor-qtd");
+  if (!vz || vz.lixeira) {
+    qtd.hidden = true;
+    return;
+  }
+  const q = QTD.get(vz.lista[vz.idx].nodeId);
+  qtd.hidden = !(q && q.total);
+  if (q && q.total) {
+    qtd.textContent = q.total > 99 ? "99+" : q.total;
+    qtd.classList.toggle("nova", !!q.novos);
+  }
 }
 history.scrollRestoration = "manual";
 window.addEventListener("popstate", () => {
@@ -1123,14 +1250,24 @@ function raizAtual() {
 }
 var TODOS = { todos: true, name: "Todos", nodeId: "todos" };
 function listaDe(pasta) {
+  if (pasta.fixa) return pasta.fixa.filter((f) => S.nuvem.porId(f.nodeId));
   if (!pasta.todos) return S.nuvem.midias(pasta);
   return S.nuvem.subpastas(pasta.raiz).flatMap((p) => S.nuvem.midias(p)).sort((a, b) => S.nuvem.data(b) - S.nuvem.data(a));
 }
-function render() {
-  if (!S.nuvem) return;
+function pintarAbas() {
   const itensAba = [["albuns", I.album, "\xC1lbuns"], ["conversa", I.chat, "Conversa"]];
   if (S.papel === "dono") itensAba.push(["privado", I.privado, "Privado"], ["excluidos", I.lixo, "Exclu\xEDdos"]);
-  abas.innerHTML = itensAba.map(([id, ic, nome]) => `<button data-aba="${id}" class="${S.aba === id ? "ativa" : ""}">${ic}<span>${nome}</span></button>`).join("");
+  const novosAlb = midiasComNovos();
+  const ponto = {
+    albuns: novosAlb.some((f) => f.parent.parent === S.nuvem.albuns),
+    privado: novosAlb.some((f) => f.parent.parent === S.nuvem.privado),
+    conversa: !!(QTD.get("livre") && QTD.get("livre").novos)
+  };
+  abas.innerHTML = itensAba.map(([id, ic, nome]) => `<button data-aba="${id}" class="${S.aba === id ? "ativa" : ""}">${ic}${ponto[id] ? '<i class="ponto"></i>' : ""}<span>${nome}</span></button>`).join("");
+}
+function render() {
+  if (!S.nuvem) return;
+  pintarAbas();
   $2("#voltar").hidden = !S.album;
   $2("#titulo").textContent = S.album ? S.album.name : TITULOS[S.aba];
   $2("#acoes").innerHTML = "";
@@ -1151,27 +1288,52 @@ function renderAlbuns(raiz) {
   const pastas = S.nuvem.subpastas(raiz);
   const todos = { ...TODOS, raiz };
   conteudo.className = "conteudo";
-  conteudo.innerHTML = pastas.length ? `<div class="albuns">${[todos, ...pastas].map((p) => {
+  const novos = midiasComNovos().filter((f) => f.parent.parent === raiz);
+  const aviso = novos.length ? `<button class="aviso-novos">${I.chatP}<span>Coment\xE1rio novo em ${novos.length} ${novos.length === 1 ? "item" : "itens"}</span><b>Ver</b></button>` : "";
+  conteudo.innerHTML = pastas.length ? `${aviso}<div class="albuns">${[todos, ...pastas].map((p) => {
     const ms = listaDe(p);
+    const temNovo = ms.some((f) => novos.includes(f));
     return `<button class="album" data-id="${p.nodeId}">
-      <div class="capa">${ms[0] ? imgMini(ms[0]) : ""}</div>
+      <div class="capa">${ms[0] ? imgMini(ms[0]) : ""}${temNovo ? '<i class="ponto"></i>' : ""}</div>
       <strong>${esc2(p.name)}</strong><small>${ms.length} ${ms.length === 1 ? "item" : "itens"}</small>
     </button>`;
   }).join("")}</div>` : `<div class="vazio"><p>${S.aba === "privado" ? "Nenhuma pasta oculta ainda." : "Nenhum \xE1lbum ainda."}</p><p>Toque em + para criar.</p></div>`;
   conteudo.querySelectorAll(".album").forEach((b) => {
     b.onclick = () => abrirAlbum(b.dataset.id === "todos" ? todos : S.nuvem.porId(b.dataset.id));
   });
+  const btAviso = $2(".aviso-novos", conteudo);
+  if (btAviso) btAviso.onclick = () => {
+    abrirVisor({ fixa: novos, name: "Novos", nodeId: "novos" }, 0, false);
+    abrirComentarios();
+  };
   observarMinis();
   fab.hidden = false;
-  fab.onclick = async () => {
-    const nome = await perguntar(S.aba === "privado" ? "Nova pasta" : "Novo \xE1lbum", "", "Criar");
-    if (!nome) return;
+  const nomeNovo = S.aba === "privado" ? "Nova pasta" : "Novo \xE1lbum";
+  const criar = async () => {
+    const nome = await perguntar(nomeNovo, "", "Criar");
+    if (!nome) return null;
     try {
-      await S.nuvem.criarAlbum(raiz, nome);
+      const p = await S.nuvem.criarAlbum(raiz, nome);
       render();
+      return p;
     } catch (e) {
       toast(msgErro(e));
+      return null;
     }
+  };
+  fab.onclick = async () => {
+    const op = await escolher("Adicionar", [
+      { rotulo: "Enviar fotos e v\xEDdeos", valor: "enviar" },
+      { rotulo: nomeNovo, valor: "novo" }
+    ]);
+    if (op === "novo") return criar();
+    if (op !== "enviar") return;
+    const lista = S.nuvem.subpastas(raiz);
+    const dest = !lista.length ? await criar() : await escolher(
+      S.aba === "privado" ? "Enviar para qual pasta?" : "Enviar para qual \xE1lbum?",
+      lista.map((p) => ({ rotulo: `${p.name}  \xB7  ${S.nuvem.midias(p).length}`, valor: p }))
+    );
+    if (dest) escolherArquivos(dest);
   };
 }
 function imgMini(f) {
@@ -1183,7 +1345,7 @@ function renderGrade(pasta, lixeira) {
   const ms = listaDe(pasta);
   conteudo.className = "conteudo";
   conteudo.innerHTML = ms.length ? `<div class="grade">${ms.map((f, i) => `
-    <button class="item${S.nuvem.ehVideo(f) ? " video" : ""}" data-i="${i}">${imgMini(f)}</button>`).join("")}</div>` : `<div class="vazio"><p>${lixeira ? "Nada por aqui." : "Nenhuma foto ou v\xEDdeo ainda."}</p>${lixeira ? "" : "<p>Toque em + para enviar.</p>"}</div>`;
+    <button class="item${S.nuvem.ehVideo(f) ? " video" : ""}" data-i="${i}">${imgMini(f)}${lixeira ? "" : seloComentarios(f.nodeId)}</button>`).join("")}</div>` : `<div class="vazio"><p>${lixeira ? "Nada por aqui." : "Nenhuma foto ou v\xEDdeo ainda."}</p>${lixeira ? "" : "<p>Toque em + para enviar.</p>"}</div>`;
   conteudo.querySelectorAll(".item").forEach((b) => {
     b.onclick = () => abrirVisor(pasta, +b.dataset.i, lixeira);
   });
@@ -1375,19 +1537,6 @@ function fecharComentarios() {
   if (S.visor) S.conv = null;
   S.resposta = null;
 }
-async function contarComentarios(f) {
-  const qtd = $2("#visor-qtd");
-  qtd.hidden = true;
-  if (!S.nuvem.arquivosConversa(f.nodeId).length) return;
-  try {
-    const n = (await S.nuvem.lerConversa(f.nodeId)).length;
-    if (S.visor && S.visor.lista[S.visor.idx] === f && n) {
-      qtd.textContent = n > 99 ? "99+" : n;
-      qtd.hidden = false;
-    }
-  } catch {
-  }
-}
 function passar(d) {
   if (!S.visor) return;
   const n = S.visor.idx + d;
@@ -1533,8 +1682,7 @@ async function mostrarMidia() {
   $2("#visor-prox").disabled = vz.idx === vz.lista.length - 1;
   $2("#visor-data").textContent = new Date(S.nuvem.data(f)).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
   if (!$2("#visor-conversa").hidden) fecharComentarios();
-  if (vz.lixeira) $2("#visor-qtd").hidden = true;
-  else contarComentarios(f);
+  pintarSeloVisor();
   const chave2 = "cheio:" + f.nodeId;
   const video = S.nuvem.ehVideo(f);
   const mostrar = (url) => {
@@ -1709,6 +1857,7 @@ async function atualizarConversa(primeira) {
       const box = $2(".msgs", c.cont);
       box.scrollTop = box.scrollHeight;
     }
+    marcarVisto(c.id, msgs);
   } catch (e) {
     if (S.conv === c) $2(".msgs", c.cont).innerHTML = `<p class="msgs-vazio">${esc2(msgErro(e))}</p>`;
   }
@@ -1732,6 +1881,7 @@ async function enviarMensagem() {
       c.msgs = msgs;
       desenharMsgs(c, msgs, c.pendentes);
     }
+    marcarVisto(c.id, msgs);
   } catch (e) {
     c.pendentes = c.pendentes.filter((m) => m !== msg);
     if (S.conv === c) {
