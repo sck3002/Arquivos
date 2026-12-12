@@ -980,7 +980,6 @@ function travarSuave() {
   if (v) v.pause();
   visor.hidden = true;
   app.hidden = true;
-  cobertura.hidden = true;
   notas.mostrar();
 }
 function revelar() {
@@ -1068,11 +1067,18 @@ function aoTerminarTarefa() {
   manterTelaAcesa(false);
   if (S.suave) trancar();
 }
+function cobrirJa() {
+  if (app.hidden && visor.hidden) return;
+  cobertura.hidden = false;
+}
+window.addEventListener("blur", cobrirJa);
+window.addEventListener("pagehide", cobrirJa);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
-    if (app.hidden) return;
-    if (S.escolhendo) cobertura.hidden = false;
-    else if (ocupado()) travarSuave();
+    if (app.hidden && visor.hidden) return;
+    cobertura.hidden = false;
+    if (S.escolhendo) return;
+    if (ocupado()) travarSuave();
     else trancar();
   } else {
     cobertura.hidden = true;
@@ -1080,6 +1086,7 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 window.addEventListener("focus", () => {
+  cobertura.hidden = true;
   setTimeout(() => {
     S.escolhendo = false;
   }, 1500);
