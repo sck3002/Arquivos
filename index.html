@@ -102,25 +102,58 @@ html, body { touch-action: pan-x pan-y; }
 .v-conv-topo { display: flex; align-items: center; padding: 6px 6px 6px 16px; border-bottom: 1px solid #2c2c32; font-size: 14px; color: #9a9aa3; }
 .v-conv-topo span { flex: 1; }
 
-/* ------------------------------------------------ conversa */
+/* ------------------------------------------------ conversa (estilo direct do Instagram) */
 .conv-livre { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-.msgs { flex: 1; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; min-height: 60px; }
+.msgs { flex: 1; overflow-y: auto; padding: 12px 10px 6px; display: flex; flex-direction: column; min-height: 60px; background: #000; }
+#visor-conversa .msgs { background: #111113; }
 .msgs-vazio { color: #8d8d95; text-align: center; font-size: 14px; margin: auto; }
-.bolha { max-width: 80%; padding: 7px 10px 5px; border-radius: 14px; font-size: 15px; line-height: 1.35; cursor: pointer; }
-.bolha .txt { white-space: pre-wrap; word-wrap: break-word; }
-.bolha small { display: block; text-align: right; font-size: 10.5px; opacity: .6; margin-top: 2px; }
-.bolha.minha { align-self: flex-end; background: #2f4fb8; border-bottom-right-radius: 4px; }
-.bolha.outra { align-self: flex-start; background: #2a2a30; border-bottom-left-radius: 4px; }
-.bolha.pendente { opacity: .55; }
-.citacao { font-size: 13px; opacity: .8; border-left: 3px solid #4f7cff; padding: 2px 8px; margin-bottom: 4px; background: rgba(0,0,0,.2); border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.resp { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: #1c1c20; border-top: 1px solid #26262b; font-size: 13px; color: #bbb; }
-.resp span { flex: 1; border-left: 3px solid #4f7cff; padding-left: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* balões */
+.bolha { max-width: 78%; padding: 8px 13px; border-radius: 22px; font-size: 15px; line-height: 1.34;
+  cursor: pointer; margin-top: 2px; letter-spacing: .1px; -webkit-font-smoothing: antialiased; }
+.bolha.g-ini { margin-top: 10px; }
+.bolha .txt { white-space: pre-wrap; word-wrap: break-word; word-break: break-word; }
+.bolha small { display: block; text-align: right; font-size: 10.5px; opacity: .55; margin-top: 3px; }
+.bolha.pendente { opacity: .5; }
+
+.bolha.minha { align-self: flex-end; color: #fff;
+  background: linear-gradient(135deg, #4b60e8 0%, #7b3fb3 55%, #b5339b 100%); border-bottom-right-radius: 22px; }
+.bolha.outra { align-self: flex-start; background: #262626; color: #fff; border-bottom-left-radius: 22px; }
+/* canto "rabinho" só no último de cada grupo */
+.bolha.minha.g-fim { border-bottom-right-radius: 6px; }
+.bolha.outra.g-fim { border-bottom-left-radius: 6px; }
+/* dentro do grupo, cantos internos mais fechados */
+.bolha.minha:not(.g-ini) { border-top-right-radius: 7px; }
+.bolha.minha:not(.g-fim) { border-bottom-right-radius: 7px; }
+.bolha.outra:not(.g-ini) { border-top-left-radius: 7px; }
+.bolha.outra:not(.g-fim) { border-bottom-left-radius: 7px; }
+
+.citacao { font-size: 13px; opacity: .85; border-left: 2px solid rgba(255,255,255,.5); padding: 1px 8px; margin: -1px 0 5px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* barra de resposta */
+.resp { display: flex; align-items: center; gap: 8px; padding: 6px 14px; background: #1b1b1f; border-top: 1px solid #262626; font-size: 13px; color: #bbb; }
+.resp span { flex: 1; border-left: 2px solid #b5339b; padding-left: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .resp svg { width: 18px; height: 18px; }
-.digitar { display: flex; align-items: flex-end; gap: 8px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: #141417; }
+
+/* seletor de emoji */
+.emoji-grade { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; max-height: 210px; overflow-y: auto;
+  padding: 8px 10px; background: #111113; border-top: 1px solid #262626; }
+.emoji-grade button { height: 40px; border-radius: 8px; font-size: 24px; line-height: 1; background: none; }
+.emoji-grade button:active { background: #262626; }
+
+/* barra de digitar (pílula) */
+.digitar { display: flex; align-items: flex-end; gap: 6px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: #000; }
+#visor-conversa .digitar { background: #111113; }
 .conv-livre .digitar { padding-bottom: 8px; }
-.digitar textarea { flex: 1; resize: none; border: 0; border-radius: 20px; padding: 10px 14px; background: #26262b; color: inherit; font: inherit; outline: none; max-height: 120px; }
-.digitar button { width: 42px; height: 42px; border-radius: 50%; background: #4f7cff; color: #fff; display: grid; place-items: center; flex: none; }
-.digitar button svg { width: 20px; height: 20px; }
+.digitar .pill { flex: 1; display: flex; align-items: flex-end; gap: 4px; background: #000; border: 1px solid #363636; border-radius: 22px; padding: 2px 6px 2px 4px; }
+#visor-conversa .digitar .pill { background: #1b1b1f; }
+.digitar .emoji-bt { width: 36px; height: 38px; flex: none; display: grid; place-items: center; font-size: 22px; background: none; border-radius: 50%; }
+.digitar textarea { flex: 1; resize: none; border: 0; background: none; color: #fff; font: inherit; outline: none;
+  max-height: 120px; padding: 9px 6px 9px 0; line-height: 1.3; }
+.digitar textarea::placeholder { color: #8e8e8e; }
+.digitar .enviar-bt { display: none; flex: none; background: none; color: #3797f0; font-weight: 600; font-size: 15px; padding: 10px 8px; }
+.digitar.tem-texto .enviar-bt { display: block; }
 
 /* ------------------------------------------------ folhas, toast, carregando */
 #folha { position: fixed; inset: 0; z-index: 20; }
@@ -2075,32 +2108,58 @@ function renderConversa(id) {
   conteudo.innerHTML = '<div class="conv-livre"></div>';
   montarConversa($2(".conv-livre", conteudo), id);
 }
+var EMOJIS = "\u{1F600} \u{1F601} \u{1F602} \u{1F923} \u{1F642} \u{1F60A} \u{1F607} \u{1F60D} \u{1F970} \u{1F618} \u{1F617} \u{1F61A} \u{1F60B} \u{1F61C} \u{1F92A} \u{1F60E} \u{1F973} \u{1F929} \u{1F60F} \u{1F60C} \u{1F614} \u{1F622} \u{1F62D} \u{1F624} \u{1F620} \u{1F605} \u{1F62C} \u{1F644} \u{1F634} \u{1F917} \u{1F914} \u{1F92D} \u{1F643} \u{1F633} \u{1F97A} \u{1F621} \u{1F629} \u{1F613} \u{1F62E} \u{1F62E}\u200D\u{1F4A8} \u2764\uFE0F \u{1F9E1} \u{1F49B} \u{1F49A} \u{1F499} \u{1F49C} \u{1F5A4} \u{1F90D} \u{1F495} \u{1F49E} \u{1F493} \u{1F497} \u{1F496} \u{1F498} \u{1F48B} \u{1F63B} \u{1F525} \u2728 \u2B50 \u{1F31F} \u{1F44D} \u{1F44E} \u{1F44F} \u{1F64C} \u{1F64F} \u{1F44C} \u{1F90C} \u270C\uFE0F \u{1F91E} \u{1F919} \u{1F4AA} \u{1F440} \u{1FAF6} \u{1F91D} \u{1F4AF} \u2705 \u274C \u26A1 \u{1F389} \u{1F339}".split(/\s+/).filter(Boolean);
 function montarConversa(cont, id) {
   S.resposta = null;
   const ehChat = id.startsWith("chat~");
   cont.innerHTML = `
-    <div class="msgs"><p class="msgs-vazio">Carregando\u2026</p></div>
+    <div class="msgs ig"><p class="msgs-vazio">Carregando\u2026</p></div>
     <div class="resp" hidden><span></span><button type="button" aria-label="Cancelar">${I.fechar}</button></div>
+    <div class="emoji-grade" hidden></div>
     <form class="digitar">
-      <textarea rows="1" placeholder="${ehChat ? "Mensagem" : "Comentar"}" enterkeyhint="enter"></textarea>
-      <button aria-label="Enviar">${I.enviar}</button>
+      <div class="pill">
+        <button type="button" class="emoji-bt" aria-label="Emoji">\u{1F60A}</button>
+        <textarea rows="1" placeholder="${ehChat ? "Mensagem..." : "Comentar..."}" enterkeyhint="send"></textarea>
+      </div>
+      <button type="submit" class="enviar-bt">Enviar</button>
     </form>`;
   S.conv = { id, cont };
   const ta = $2("textarea", cont);
+  const dig = $2(".digitar", cont);
+  const marcarTexto = () => dig.classList.toggle("tem-texto", ta.value.trim().length > 0);
   ta.addEventListener("input", () => {
     ta.style.height = "auto";
     ta.style.height = Math.min(ta.scrollHeight, 120) + "px";
+    marcarTexto();
   });
   ta.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $2(".digitar", cont).requestSubmit();
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) dig.requestSubmit();
   });
   $2(".resp button", cont).onclick = () => definirResposta(null);
   $2(".msgs", cont).addEventListener("click", (e) => {
     const b = e.target.closest(".bolha");
     if (b && !b.classList.contains("pendente")) definirResposta(b.dataset.id);
   });
-  $2(".digitar", cont).onsubmit = (e) => {
+  const grade = $2(".emoji-grade", cont);
+  grade.innerHTML = EMOJIS.map((e) => `<button type="button">${e}</button>`).join("");
+  $2(".emoji-bt", cont).onclick = () => {
+    grade.hidden = !grade.hidden;
+    $2(".emoji-bt", cont).textContent = grade.hidden ? "\u{1F60A}" : "\u2328\uFE0F";
+    if (grade.hidden) ta.focus();
+  };
+  grade.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    const i = ta.selectionStart ?? ta.value.length, j = ta.selectionEnd ?? ta.value.length;
+    ta.value = ta.value.slice(0, i) + b.textContent + ta.value.slice(j);
+    const p = i + b.textContent.length;
+    ta.setSelectionRange(p, p);
+    marcarTexto();
+  });
+  dig.onsubmit = (e) => {
     e.preventDefault();
+    grade.hidden = true;
+    $2(".emoji-bt", cont).textContent = "\u{1F60A}";
     enviarMensagem();
   };
   atualizarConversa(true);
@@ -2127,11 +2186,15 @@ function desenharMsgs(c, msgs, pendentes = []) {
   const perto = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   const todas = [...msgs, ...pendentes];
   const porId = new Map(todas.map((m) => [m.id, m]));
-  box.innerHTML = todas.length ? todas.map((m) => {
+  const mesmoGrupo = (a, b) => a && b && autorNorm(a.a) === autorNorm(b.a) && Math.abs(b.ts - a.ts) < 5 * 6e4;
+  box.innerHTML = todas.length ? todas.map((m, i) => {
     const r = m.r && porId.get(m.r);
-    return `<div class="bolha ${autorNorm(m.a) === S.eu ? "minha" : "outra"}${pendentes.includes(m) ? " pendente" : ""}" data-id="${m.id}">
+    const ini = !mesmoGrupo(todas[i - 1], m);
+    const fim = !mesmoGrupo(m, todas[i + 1]);
+    const cls = [autorNorm(m.a) === S.eu ? "minha" : "outra", ini ? "g-ini" : "", fim ? "g-fim" : "", pendentes.includes(m) ? "pendente" : ""].filter(Boolean).join(" ");
+    return `<div class="bolha ${cls}" data-id="${m.id}">
       ${r ? `<div class="citacao">${esc2(r.t.slice(0, 80))}</div>` : ""}
-      <div class="txt">${esc2(m.t)}</div><small>${horaMsg(m.ts)}</small></div>`;
+      <div class="txt">${esc2(m.t)}</div>${fim ? `<small>${horaMsg(m.ts)}</small>` : ""}</div>`;
   }).join("") : `<p class="msgs-vazio">${String(c.id).startsWith("chat~") ? "Nenhuma mensagem ainda." : "Nenhum coment\xE1rio."}</p>`;
   if (perto || pendentes.length) box.scrollTop = box.scrollHeight;
 }
