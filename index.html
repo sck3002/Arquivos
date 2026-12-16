@@ -115,6 +115,11 @@ html, body { touch-action: pan-x pan-y; }
 .bolha .txt { white-space: pre-wrap; word-wrap: break-word; word-break: break-word; }
 .bolha small { display: block; text-align: right; font-size: 10.5px; opacity: .55; margin-top: 3px; }
 .bolha.pendente { opacity: .5; }
+.bolha.tem-reac { margin-bottom: 12px; }
+.reacoes { position: absolute; bottom: -11px; right: 8px; background: #2a2a30; border: 2px solid #000; border-radius: 12px; padding: 0 5px; font-size: 13px; line-height: 20px; white-space: nowrap; }
+.bolha.outra .reacoes { right: auto; left: 8px; }
+#visor-conversa .reacoes { border-color: #111113; }
+.bolha { position: relative; }
 
 .bolha.minha { align-self: flex-end; color: #fff;
   background: linear-gradient(135deg, #4b60e8 0%, #7b3fb3 55%, #b5339b 100%); border-bottom-right-radius: 22px; }
@@ -166,6 +171,9 @@ html, body { touch-action: pan-x pan-y; }
 .f-botoes button { padding: 10px 18px; border-radius: 10px; }
 .f-ok { background: #4f7cff; color: #fff; font-weight: 600; }
 .f-ok.perigo { background: #d9534f; color: #fff; }
+.reac-row { display: flex; justify-content: space-between; gap: 4px; padding: 6px 4px 14px; }
+.reac-row button { width: 46px; height: 46px; border-radius: 50%; font-size: 26px; background: #26262b; display: grid; place-items: center; }
+.reac-row button.on { background: #4b60e8; }
 .f-opcoes { display: grid; }
 .f-opcao { text-align: left; padding: 14px 6px; border-bottom: 1px solid #2a2a30; }
 .f-opcao:last-child { border-bottom: 0; }
@@ -880,9 +888,13 @@ var Nuvem = class _Nuvem {
     return c ? c.msgs.length : null;
   }
   async enviarMensagem(id, msg) {
-    const antigos = this.arquivosConversa(id);
     const msgs = await this.lerConversa(id);
     const todas = [...msgs.filter((m) => m.id !== msg.id), msg].sort((a, b) => a.ts - b.ts);
+    return this.escreverConversa(id, todas);
+  }
+  // grava o conjunto completo de mensagens (usado para reação e exclusão de mensagem)
+  async escreverConversa(id, todas) {
+    const antigos = this.arquivosConversa(id);
     const dados = new TextEncoder().encode(JSON.stringify(todas));
     const up = this.conversas.upload({ name: `${id}.json`, size: dados.length }, dados);
     const novo = await up.complete;
@@ -2136,10 +2148,41 @@ function montarConversa(cont, id) {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) dig.requestSubmit();
   });
   $2(".resp button", cont).onclick = () => definirResposta(null);
-  $2(".msgs", cont).addEventListener("click", (e) => {
+  const box = $2(".msgs", cont);
+  let timer = null, longou = false, ultimo = 0, ultimoId = null;
+  const cancelar = () => {
+    clearTimeout(timer);
+    timer = null;
+  };
+  box.addEventListener("pointerdown", (e) => {
     const b = e.target.closest(".bolha");
-    if (b && !b.classList.contains("pendente")) definirResposta(b.dataset.id);
+    if (!b || b.classList.contains("pendente")) return;
+    longou = false;
+    const mid = b.dataset.id;
+    timer = setTimeout(() => {
+      longou = true;
+      if (navigator.vibrate) navigator.vibrate(12);
+      menuMensagem(mid);
+    }, 420);
   });
+  box.addEventListener("pointerup", (e) => {
+    cancelar();
+    if (longou) return;
+    const b = e.target.closest(".bolha");
+    if (!b || b.classList.contains("pendente")) return;
+    const mid = b.dataset.id, agora = Date.now();
+    if (agora - ultimo < 320 && ultimoId === mid) {
+      ultimo = 0;
+      reagir(mid, "\u2764\uFE0F");
+    } else {
+      ultimo = agora;
+      ultimoId = mid;
+    }
+  });
+  box.addEventListener("pointermove", cancelar);
+  box.addEventListener("pointercancel", cancelar);
+  box.addEventListener("pointerleave", cancelar);
+  box.addEventListener("contextmenu", (e) => e.preventDefault());
   const grade = $2(".emoji-grade", cont);
   grade.innerHTML = EMOJIS.map((e) => `<button type="button">${e}</button>`).join("");
   $2(".emoji-bt", cont).onclick = () => {
@@ -2176,6 +2219,66 @@ function definirResposta(mid) {
     $2("textarea", c.cont).focus();
   }
 }
+function menuMensagem(mid) {
+  const c = S.conv;
+  if (!c) return;
+  const m = (c.msgs || []).find((x) => x.id === mid);
+  if (!m) return;
+  const minha = autorNorm(m.a) === S.eu;
+  const reacs = ["\u2764\uFE0F", "\u{1F602}", "\u{1F62E}", "\u{1F622}", "\u{1F621}", "\u{1F44D}"];
+  const atual = m.x && m.x[S.eu];
+  abrirFolha(`
+    <div class="reac-row">${reacs.map((e) => `<button data-reac="${e}" class="${atual === e ? "on" : ""}">${e}</button>`).join("")}</div>
+    <button class="f-opcao" data-a="responder">Responder</button>
+    ${minha ? '<button class="f-opcao perigo" data-a="excluir">Excluir</button>' : ""}`);
+  folhaEl.querySelectorAll("[data-reac]").forEach((btn) => {
+    btn.onclick = () => {
+      folhaEl.fechar(null);
+      reagir(mid, btn.dataset.reac);
+    };
+  });
+  const resp = folhaEl.querySelector('[data-a="responder"]');
+  if (resp) resp.onclick = () => {
+    folhaEl.fechar(null);
+    definirResposta(mid);
+  };
+  const exc = folhaEl.querySelector('[data-a="excluir"]');
+  if (exc) exc.onclick = () => {
+    folhaEl.fechar(null);
+    excluirMensagem(mid);
+  };
+}
+async function reagir(mid, emoji) {
+  const c = S.conv;
+  if (!c) return;
+  const m = (c.msgs || []).find((x) => x.id === mid);
+  if (!m) return;
+  m.x = m.x || {};
+  if (m.x[S.eu] === emoji) delete m.x[S.eu];
+  else m.x[S.eu] = emoji;
+  if (!Object.keys(m.x).length) delete m.x;
+  desenharMsgs(c, c.msgs, c.pendentes || []);
+  try {
+    await S.nuvem.escreverConversa(c.id, c.msgs);
+  } catch (e) {
+    toast("N\xE3o salvou a rea\xE7\xE3o: " + msgErro(e));
+  }
+}
+async function excluirMensagem(mid) {
+  const c = S.conv;
+  if (!c) return;
+  const m = (c.msgs || []).find((x) => x.id === mid);
+  if (!m || autorNorm(m.a) !== S.eu) return;
+  if (!await confirmar("Excluir esta mensagem? Some para os dois.", "Excluir")) return;
+  c.msgs = c.msgs.filter((x) => x.id !== mid);
+  if (S.resposta === mid) definirResposta(null);
+  desenharMsgs(c, c.msgs, c.pendentes || []);
+  try {
+    await S.nuvem.escreverConversa(c.id, c.msgs);
+  } catch (e) {
+    toast("N\xE3o excluiu: " + msgErro(e));
+  }
+}
 function horaMsg(ts) {
   const d = new Date(ts), hoje = /* @__PURE__ */ new Date();
   const h = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
@@ -2192,9 +2295,11 @@ function desenharMsgs(c, msgs, pendentes = []) {
     const ini = !mesmoGrupo(todas[i - 1], m);
     const fim = !mesmoGrupo(m, todas[i + 1]);
     const cls = [autorNorm(m.a) === S.eu ? "minha" : "outra", ini ? "g-ini" : "", fim ? "g-fim" : "", pendentes.includes(m) ? "pendente" : ""].filter(Boolean).join(" ");
-    return `<div class="bolha ${cls}" data-id="${m.id}">
+    const reac = m.x ? Object.values(m.x).filter(Boolean) : [];
+    return `<div class="bolha ${cls}${reac.length ? " tem-reac" : ""}" data-id="${m.id}">
       ${r ? `<div class="citacao">${esc2(r.t.slice(0, 80))}</div>` : ""}
-      <div class="txt">${esc2(m.t)}</div>${fim ? `<small>${horaMsg(m.ts)}</small>` : ""}</div>`;
+      <div class="txt">${esc2(m.t)}</div>${fim ? `<small>${horaMsg(m.ts)}</small>` : ""}
+      ${reac.length ? `<span class="reacoes">${reac.join("")}</span>` : ""}</div>`;
   }).join("") : `<p class="msgs-vazio">${String(c.id).startsWith("chat~") ? "Nenhuma mensagem ainda." : "Nenhum coment\xE1rio."}</p>`;
   if (perto || pendentes.length) box.scrollTop = box.scrollHeight;
 }
