@@ -14,7 +14,7 @@
   <meta name="apple-mobile-web-app-title" content="Notas">
   <style>
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; }
+html, body { margin: 0; height: 100%; overflow-x: hidden; max-width: 100%; }
 body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 16px; overscroll-behavior: none; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
 [hidden] { display: none !important; }
@@ -40,7 +40,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .n-texto { flex: 1; border: 0; background: none; font: inherit; line-height: 1.5; padding: 6px 18px 40px; resize: none; outline: none; color: inherit; }
 
 /* ------------------------------------------------ app */
-#app { position: fixed; inset: 0; display: flex; flex-direction: column; background: #111113; color: #ececef; }
+#app { position: fixed; inset: 0; display: flex; flex-direction: column; background: #111113; color: #ececef; overflow-x: hidden; }
 .topo { display: flex; align-items: center; gap: 6px; min-height: 52px; padding: env(safe-area-inset-top) 6px 0 14px; background: rgba(17,17,19,.94); backdrop-filter: blur(8px); border-bottom: 1px solid #2c2c32; }
 .topo h1 { flex: 1; margin: 0; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .icone { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; }
@@ -80,7 +80,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .fila-barra i { display: block; height: 100%; width: 0; background: #4f7cff; transition: width .2s; }
 
 /* ------------------------------------------------ visor */
-#visor { position: fixed; inset: 0; z-index: 10; background: #000; color: #eee; }
+#visor { position: fixed; inset: 0; z-index: 10; background: #000; color: #eee; overflow-x: hidden; }
 .v-palco { position: absolute; inset: 0; }
 #visor-midia { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; touch-action: none; }
 html, body { touch-action: pan-x pan-y; }
@@ -103,16 +103,16 @@ html, body { touch-action: pan-x pan-y; }
 .v-conv-topo span { flex: 1; }
 
 /* ------------------------------------------------ conversa (estilo direct do Instagram) */
-.conv-livre { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-.msgs { flex: 1; overflow-y: auto; padding: 12px 10px 6px; display: flex; flex-direction: column; min-height: 60px; background: #000; }
+.conv-livre { flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; max-width: 100%; }
+.msgs { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 12px 10px 6px; display: flex; flex-direction: column; min-height: 60px; background: #000; }
 #visor-conversa .msgs { background: #111113; }
 .msgs-vazio { color: #8d8d95; text-align: center; font-size: 14px; margin: auto; }
 
 /* balões */
-.bolha { max-width: 78%; padding: 8px 13px; border-radius: 22px; font-size: 15px; line-height: 1.34;
+.bolha { max-width: 76%; padding: 8px 13px; border-radius: 22px; font-size: 15px; line-height: 1.34; overflow-wrap: anywhere;
   cursor: pointer; margin-top: 2px; letter-spacing: .1px; -webkit-font-smoothing: antialiased; }
 .bolha.g-ini { margin-top: 10px; }
-.bolha .txt { white-space: pre-wrap; word-wrap: break-word; word-break: break-word; }
+.bolha .txt { white-space: pre-wrap; word-wrap: break-word; word-break: break-word; overflow-wrap: anywhere; }
 .bolha small { display: block; text-align: right; font-size: 10.5px; opacity: .55; margin-top: 3px; }
 .bolha.pendente { opacity: .5; }
 .bolha.tem-reac { margin-bottom: 12px; }
@@ -148,16 +148,16 @@ html, body { touch-action: pan-x pan-y; }
 .emoji-grade button:active { background: #262626; }
 
 /* barra de digitar (pílula) */
-.digitar { display: flex; align-items: flex-end; gap: 6px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: #000; }
+.digitar { display: flex; align-items: flex-end; gap: 6px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: #000; min-width: 0; overflow: hidden; }
 #visor-conversa .digitar { background: #111113; }
 .conv-livre .digitar { padding-bottom: 8px; }
-.digitar .pill { flex: 1; display: flex; align-items: flex-end; gap: 4px; background: #000; border: 1px solid #363636; border-radius: 22px; padding: 2px 6px 2px 4px; }
+.digitar .pill { flex: 1; min-width: 0; display: flex; align-items: flex-end; gap: 4px; background: #000; border: 1px solid #363636; border-radius: 22px; padding: 2px 6px 2px 4px; }
 #visor-conversa .digitar .pill { background: #1b1b1f; }
 .digitar .emoji-bt { width: 36px; height: 38px; flex: none; display: grid; place-items: center; font-size: 22px; background: none; border-radius: 50%; }
-.digitar textarea { flex: 1; resize: none; border: 0; background: none; color: #fff; font: inherit; outline: none;
+.digitar textarea { flex: 1; min-width: 0; width: 0; resize: none; border: 0; background: none; color: #fff; font: inherit; outline: none;
   max-height: 120px; padding: 9px 6px 9px 0; line-height: 1.3; }
 .digitar textarea::placeholder { color: #8e8e8e; }
-.digitar .enviar-bt { display: none; flex: none; background: none; color: #3797f0; font-weight: 600; font-size: 15px; padding: 10px 8px; }
+.digitar .enviar-bt { display: none; flex: none; white-space: nowrap; background: none; color: #3797f0; font-weight: 600; font-size: 15px; padding: 10px 6px; }
 .digitar.tem-texto .enviar-bt { display: block; }
 
 /* ------------------------------------------------ folhas, toast, carregando */
