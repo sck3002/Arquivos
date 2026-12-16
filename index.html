@@ -915,6 +915,15 @@ function nomePessoa(id) {
   return p && p.nome || "Pessoa " + String(id).replace(/\D/g, "");
 }
 var autorNorm = (a) => a === "par" ? "c1" : a;
+function ehMinhaArea(raiz) {
+  if (!raiz) return false;
+  if (S.id === "c1") return raiz === S.nuvem.base;
+  return raiz.parent === S.nuvem.pessoas && raiz.name === S.id;
+}
+function albumEditavel(alb) {
+  if (S.papel === "dono") return true;
+  return !!(alb && ehMinhaArea(alb.parent));
+}
 function toast(msg) {
   const t = $2("#toast");
   t.textContent = msg;
@@ -1056,7 +1065,7 @@ async function abrirApp(cred) {
     return;
   }
   carregando(null);
-  S.aba = "publico";
+  S.aba = S.papel === "dono" ? "publico" : "albuns";
   S.album = null;
   S.pessoa = null;
   QTD.clear();
@@ -1375,7 +1384,7 @@ function abrirAlbum(pasta) {
   conteudo.scrollTop = 0;
   render();
 }
-var TITULOS = { publico: "P\xFAblico", meu: "Meus \xE1lbuns", conversa: "Conversa", pessoas: "Pessoas", privado: "Privado", excluidos: "Exclu\xEDdos" };
+var TITULOS = { albuns: "\xC1lbuns", publico: "P\xFAblico", conversa: "Conversa", pessoas: "Pessoas", privado: "Privado", excluidos: "Exclu\xEDdos" };
 function raizDaAba() {
   const n = S.nuvem;
   if (S.papel !== "dono") return S.aba === "publico" ? n.publico : n.minhaArea;
@@ -1392,6 +1401,7 @@ function podeEscrever() {
 }
 var TODOS = { todos: true, name: "Todos", nodeId: "todos" };
 function listaDe(pasta) {
+  if (pasta._mid) return pasta._mid.filter((f) => S.nuvem.porId(f.nodeId));
   if (pasta.fixa) return pasta.fixa.filter((f) => S.nuvem.porId(f.nodeId));
   if (!pasta.todos) return S.nuvem.midias(pasta);
   return S.nuvem.subpastas(pasta.raiz).flatMap((p) => S.nuvem.midias(p)).sort((a, b) => S.nuvem.data(b) - S.nuvem.data(a));
@@ -1409,8 +1419,8 @@ function pintarAbas() {
     });
     ponto = { publico: naRaiz(n.publico), pessoas: pessoasTemNovo, privado: naRaiz(n.privado), excluidos: false };
   } else {
-    itens = [["publico", I.album, "P\xFAblico"], ["meu", I.pessoaG, "Meus"], ["conversa", I.chat, "Conversa"]];
-    ponto = { publico: naRaiz(n.publico), meu: naRaiz(n.minhaArea), conversa: chatNovo(`chat~${S.id}`) };
+    itens = [["albuns", I.album, "\xC1lbuns"], ["conversa", I.chat, "Conversa"]];
+    ponto = { albuns: novos.length > 0, conversa: chatNovo(`chat~${S.id}`) };
   }
   abas.innerHTML = itens.map(([id, ic, nome]) => `<button data-aba="${id}" class="${S.aba === id ? "ativa" : ""}">${ic}${ponto[id] ? '<i class="ponto"></i>' : ""}<span>${nome}</span></button>`).join("");
 }
@@ -1423,7 +1433,17 @@ function render() {
   $2("#acoes").innerHTML = "";
   fab.hidden = true;
   if (!S.visor) S.conv = null;
-  if (S.papel !== "dono" && S.aba === "conversa") return renderConversa(`chat~${S.id}`);
+  if (S.papel !== "dono") {
+    if (S.aba === "conversa") return renderConversa(`chat~${S.id}`);
+    if (S.album) {
+      if (!S.album.todos && !S.album._mid && !S.nuvem.porId(S.album.nodeId)) {
+        S.album = null;
+        return render();
+      }
+      return renderGrade(S.album, false);
+    }
+    return renderAlbunsConvidada();
+  }
   if (S.aba === "excluidos") return renderGrade(S.nuvem.excluidos, true);
   if (S.papel === "dono" && S.aba === "pessoas") {
     if (!S.pessoa) return renderPessoas();
@@ -1451,6 +1471,59 @@ function render() {
     return renderGrade(S.album, false);
   }
   return renderAlbuns(raizDaAba());
+}
+function renderAlbunsConvidada() {
+  const n = S.nuvem;
+  conteudo.className = "conteudo";
+  const pub = n.subpastas(n.publico);
+  const meus = n.subpastas(n.minhaArea);
+  const todosMid = [...pub, ...meus].flatMap((a) => n.midias(a)).sort((a, b) => n.data(b) - n.data(a));
+  const todos = { todos: true, name: "Todos", nodeId: "todos", _mid: todosMid };
+  const novos = midiasComNovos();
+  const lista = [todos, ...pub, ...meus];
+  const vazio = !todosMid.length && !pub.length && !meus.length;
+  conteudo.innerHTML = !vazio ? `<div class="albuns">${lista.map((p) => {
+    const ms = p.todos ? p._mid : n.midias(p);
+    const temNovo = ms.some((f) => novos.includes(f));
+    return `<button class="album" data-id="${p.nodeId}">
+      <div class="capa">${ms[0] ? imgMini(ms[0]) : ""}${temNovo ? '<i class="ponto"></i>' : ""}</div>
+      <strong>${esc2(p.name)}</strong><small>${ms.length} ${ms.length === 1 ? "item" : "itens"}</small></button>`;
+  }).join("")}</div>` : `<div class="vazio"><p>Nenhum \xE1lbum ainda.</p><p>Toque em + para criar.</p></div>`;
+  conteudo.querySelectorAll(".album").forEach((b) => {
+    b.onclick = () => b.dataset.id === "todos" ? abrirAlbum(todos) : abrirAlbum(n.porId(b.dataset.id));
+  });
+  observarMinis();
+  fab.hidden = false;
+  fab.onclick = async () => {
+    const op = await escolher("Adicionar", [{ rotulo: "Enviar fotos e v\xEDdeos", valor: "enviar" }, { rotulo: "Novo \xE1lbum", valor: "novo" }]);
+    if (op === "novo") {
+      const nome = await perguntar("Novo \xE1lbum", "", "Criar");
+      if (nome) {
+        try {
+          await n.criarAlbum(n.minhaArea, nome);
+          render();
+        } catch (e) {
+          toast(msgErro(e));
+        }
+      }
+      return;
+    }
+    if (op !== "enviar") return;
+    let alvo = n.subpastas(n.minhaArea);
+    let dest;
+    if (!alvo.length) {
+      const nome = await perguntar("Novo \xE1lbum", "", "Criar");
+      if (!nome) return;
+      try {
+        dest = await n.criarAlbum(n.minhaArea, nome);
+      } catch (e) {
+        return toast(msgErro(e));
+      }
+    } else {
+      dest = await escolher("Enviar para qual \xE1lbum?", alvo.map((p) => ({ rotulo: `${p.name}  \xB7  ${n.midias(p).length}`, valor: p })));
+    }
+    if (dest) escolherArquivos(dest);
+  };
 }
 function renderPessoas() {
   conteudo.className = "conteudo";
@@ -1533,14 +1606,15 @@ function imgMini(f) {
 function renderGrade(pasta, lixeira) {
   const ms = listaDe(pasta);
   conteudo.className = "conteudo";
-  const vazioMsg = lixeira ? "Nada por aqui." : podeEscrever() ? "Nenhuma foto ou v\xEDdeo ainda." : "Nada aqui ainda.";
+  const editavel = !lixeira && !pasta.todos && (S.papel === "dono" ? podeEscrever() : albumEditavel(pasta));
+  const vazioMsg = lixeira ? "Nada por aqui." : editavel ? "Nenhuma foto ou v\xEDdeo ainda." : "Nada aqui ainda.";
   conteudo.innerHTML = ms.length ? `<div class="grade">${ms.map((f, i) => `
-    <button class="item${S.nuvem.ehVideo(f) ? " video" : ""}" data-i="${i}">${imgMini(f)}${lixeira ? "" : seloComentarios(f)}</button>`).join("")}</div>` : `<div class="vazio"><p>${vazioMsg}</p>${!lixeira && podeEscrever() ? "<p>Toque em + para enviar.</p>" : ""}</div>`;
+    <button class="item${S.nuvem.ehVideo(f) ? " video" : ""}" data-i="${i}">${imgMini(f)}${lixeira ? "" : seloComentarios(f)}</button>`).join("")}</div>` : `<div class="vazio"><p>${vazioMsg}</p>${editavel ? "<p>Toque em + para enviar.</p>" : ""}</div>`;
   conteudo.querySelectorAll(".item").forEach((b) => {
     b.onclick = () => abrirVisor(pasta, +b.dataset.i, lixeira);
   });
   observarMinis();
-  if (!lixeira && !pasta.todos && podeEscrever()) {
+  if (editavel) {
     fab.hidden = false;
     fab.onclick = () => escolherArquivos(pasta);
     $2("#acoes").innerHTML = `<button id="menu-album" aria-label="Op\xE7\xF5es">${I.menu}</button>`;
@@ -1890,6 +1964,11 @@ async function mostrarMidia() {
   $2("#visor-ant").disabled = vz.idx === 0;
   $2("#visor-prox").disabled = vz.idx === vz.lista.length - 1;
   $2("#visor-data").textContent = new Date(S.nuvem.data(f)).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+  if (!vz.lixeira) {
+    const edit = albumEditavel(f.parent);
+    $2("#visor-excluir").hidden = !edit;
+    $2("#visor-menu").hidden = !edit;
+  }
   if (!$2("#visor-conversa").hidden) fecharComentarios();
   pintarSeloVisor();
   const chave2 = "cheio:" + f.nodeId;
