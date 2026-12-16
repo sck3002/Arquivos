@@ -166,6 +166,13 @@ html, body { touch-action: pan-x pan-y; }
 .aviso-novos .ic-p { width: 18px; height: 18px; color: #4f7cff; }
 .aviso-novos span { flex: 1; }
 .aviso-novos b { color: #8fb0ff; font-weight: 600; }
+
+/* pessoas e seletor de escopo dos comentários */
+.capa.pes { display: grid; place-items: center; color: #6f7cff; }
+.capa.pes svg { width: 42px; height: 42px; }
+.v-conv-topo .v-escopos { flex: 1; display: flex; gap: 6px; }
+.v-escopos button { padding: 4px 12px; border-radius: 14px; background: #26262b; color: #9a9aa3; font-size: 13px; }
+.v-escopos button.on { background: #4f7cff; color: #fff; }
 </style>
 </head>
 <body>
@@ -289,7 +296,7 @@ function iniciarNotas(raiz, tentarSenha2) {
     <section class="n-lista">
       <header class="n-topo"><h1>Notas</h1></header>
       <form class="n-busca" autocomplete="off">
-        <input type="search" name="q" placeholder="Pesquisar notas" enterkeyhint="search"
+        <input type="search" placeholder="Pesquisar notas" enterkeyhint="search"
           autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
       </form>
       <div class="n-itens"></div>
@@ -626,6 +633,22 @@ var Nuvem = class _Nuvem {
     this.privado = await this.pasta(this.base, ".privado");
     this.excluidos = await this.pasta(this.base, ".excluidos");
     this.conversas = await this.pasta(this.base, ".conversas");
+    this.publico = await this.pasta(this.base, ".pub");
+    this.pessoas = await this.pasta(this.base, ".p");
+  }
+  // área de uma pessoa: c1 (esposa) usa a base "Casal"; as demais, .p/<id>
+  async areaDe(id) {
+    return id === "c1" ? this.base : this.pasta(this.pessoas, id);
+  }
+  // a qual escopo pertence uma mídia: 'c1' (Casal), '<id>' (.p/<id>) ou null (Público)
+  escopoDaMidia(f) {
+    const alb = f.parent;
+    if (!alb) return null;
+    const raiz = alb.parent;
+    if (raiz === this.base) return "c1";
+    if (raiz === this.publico) return null;
+    if (raiz && raiz.parent === this.pessoas) return raiz.name;
+    return null;
   }
   fechar() {
     try {
@@ -776,7 +799,7 @@ var Nuvem = class _Nuvem {
     await f.delete(false);
     const extras = [
       ...[this.indiceMini().get(id)].filter(Boolean),
-      ...(this.conversas.children || []).filter((c) => c.name === `${id}.json`)
+      ...(this.conversas.children || []).filter((c) => c.name === `${id}.json` || c.name.endsWith(`~${id}.json`))
     ];
     for (const x of extras) x.delete(true).catch(() => {
     });
@@ -789,8 +812,14 @@ var Nuvem = class _Nuvem {
     await f.moveTo(destino);
   }
   // ---------- conversas ----------
+  // ids: chat~<pessoa> (conversa) · <escopo>~<nodeId> (comentários). Lê também o formato antigo
+  // (livre = conversa de c1; <nodeId> sem escopo = comentários antigos de c1).
   arquivosConversa(id) {
-    return (this.conversas.children || []).filter((c) => c.name === `${id}.json`);
+    const alvo = /* @__PURE__ */ new Set([id]);
+    if (id === "chat~c1") alvo.add("livre");
+    const m = /^c1~(.+)$/.exec(id);
+    if (m) alvo.add(m[1]);
+    return (this.conversas.children || []).filter((c) => c.name.endsWith(".json") && alvo.has(c.name.slice(0, -5)));
   }
   async lerConversa(id) {
     const arqs = this.arquivosConversa(id);
@@ -847,7 +876,9 @@ var I = {
   menu: svg("M12 5h.01M12 12h.01M12 19h.01"),
   enviar: svg("M4 12l16-8-6 16-2-7z"),
   ant: svg("M15 5l-7 7 7 7"),
-  prox: svg("M9 5l7 7-7 7")
+  prox: svg("M9 5l7 7-7 7"),
+  pessoas: svg("M17 20v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2M10 10a3 3 0 100-6 3 3 0 000 6M21 20v-2a4 4 0 00-3-3.87"),
+  pessoaG: svg("M12 12a4 4 0 100-8 4 4 0 000 8M5 20c0-3.5 3-6 7-6s7 2.5 7 6")
 };
 var app = $2("#app");
 var conteudo = $2("#conteudo");
@@ -862,8 +893,13 @@ var seletor = $2("#seletor");
 var S = {
   nuvem: null,
   papel: null,
-  aba: "albuns",
+  id: null,
+  eu: null,
+  aba: "publico",
   album: null,
+  pessoa: null,
+  pessoas: [],
+  pubEscopo: null,
   visor: null,
   conv: null,
   resposta: null,
@@ -874,6 +910,11 @@ var S = {
   filaEnvio: [],
   processando: false
 };
+function nomePessoa(id) {
+  const p = (S.pessoas || []).find((x) => x.id === id);
+  return p && p.nome || "Pessoa " + String(id).replace(/\D/g, "");
+}
+var autorNorm = (a) => a === "par" ? "c1" : a;
 function toast(msg) {
   const t = $2("#toast");
   t.textContent = msg;
@@ -964,8 +1005,10 @@ async function tentarSenha(senha) {
   const res = await Promise.all(chaves.map((c) => decifrar(c, senha)));
   const cred = res.find(Boolean);
   if (!cred) return false;
-  const papel = cred.papel === "dono" ? "dono" : "par";
-  if (S.suave && S.nuvem && papel === S.papel) {
+  const papel = cred.papel === "dono" ? "dono" : "convidado";
+  const id = papel === "dono" ? null : cred.id || "c1";
+  const mesma = S.nuvem && papel === S.papel && id === S.id;
+  if (S.suave && mesma) {
     revelar();
     return true;
   }
@@ -992,7 +1035,10 @@ function revelar() {
   if (!ocupado()) aoTerminarTarefa();
 }
 async function abrirApp(cred) {
-  S.papel = cred.papel === "dono" ? "dono" : "par";
+  S.papel = cred.papel === "dono" ? "dono" : "convidado";
+  S.id = S.papel === "dono" ? null : cred.id || "c1";
+  S.eu = S.papel === "dono" ? "dono" : S.id;
+  S.pessoas = S.papel === "dono" && Array.isArray(cred.pessoas) ? cred.pessoas : [];
   notas.esconder();
   app.hidden = false;
   app.classList.toggle("dono", S.papel === "dono");
@@ -1000,6 +1046,7 @@ async function abrirApp(cred) {
   carregando("Abrindo\u2026");
   try {
     S.nuvem = await Nuvem.conectar(cred, aoMudar);
+    if (S.papel !== "dono") S.nuvem.minhaArea = await S.nuvem.areaDe(S.id);
   } catch (e) {
     console.error(e);
     carregando(null);
@@ -1009,8 +1056,9 @@ async function abrirApp(cred) {
     return;
   }
   carregando(null);
-  S.aba = "albuns";
+  S.aba = "publico";
   S.album = null;
+  S.pessoa = null;
   QTD.clear();
   render();
   atualizarContagens();
@@ -1112,7 +1160,7 @@ function aoMudar() {
   atualizarContagens();
 }
 var QTD = /* @__PURE__ */ new Map();
-var chaveVistos = () => "nt_v_" + S.papel;
+var chaveVistos = () => "nt_v_" + S.eu;
 function lerVistos() {
   try {
     return JSON.parse(localStorage.getItem(chaveVistos()));
@@ -1133,6 +1181,39 @@ function marcarVisto(id, msgs) {
   QTD.set(id, { total, novos: 0 });
   pintarContagens();
 }
+function canonical(rawId) {
+  if (rawId === "livre") return "chat~c1";
+  if (rawId.startsWith("chat~")) return rawId;
+  if (/^.+~.+$/.test(rawId)) return rawId;
+  if (S.nuvem.porId(rawId)) return `c1~${rawId}`;
+  return null;
+}
+function midiaVisivel(f) {
+  const alb = f.parent, raiz = alb && alb.parent;
+  if (S.papel === "dono") {
+    return raiz === S.nuvem.publico || raiz === S.nuvem.base || raiz === S.nuvem.privado || raiz && raiz.parent === S.nuvem.pessoas;
+  }
+  if (raiz === S.nuvem.publico) return true;
+  if (S.id === "c1") return raiz === S.nuvem.base;
+  return raiz && raiz.parent === S.nuvem.pessoas && raiz.name === S.id;
+}
+function visivelPraMim(canonId) {
+  if (canonId.startsWith("chat~")) {
+    const quem = canonId.slice(5);
+    return S.papel === "dono" || quem === S.id;
+  }
+  const m = /^(.+?)~(.+)$/.exec(canonId);
+  if (!m) return false;
+  const escopo = m[1], f = S.nuvem.porId(m[2]);
+  if (!f || f.directory || !midiaVisivel(f)) return false;
+  return S.papel === "dono" || escopo === S.id;
+}
+function threadsDaMidia(f) {
+  if (S.papel !== "dono") return [`${S.id}~${f.nodeId}`];
+  const escp = S.nuvem.escopoDaMidia(f);
+  if (escp) return [`${escp}~${f.nodeId}`];
+  return (S.pessoas || []).map((p) => `${p.id}~${f.nodeId}`);
+}
 var contando = false;
 var recontar = false;
 async function atualizarContagens() {
@@ -1146,8 +1227,13 @@ async function atualizarContagens() {
     let v = lerVistos();
     const primeiraVez = !v;
     if (!v) v = {};
-    const ids = [...S.nuvem.idsComConversa()];
-    for (const id of [...QTD.keys()]) if (!ids.includes(id)) QTD.delete(id);
+    const canon = /* @__PURE__ */ new Set();
+    for (const raw of S.nuvem.idsComConversa()) {
+      const c = canonical(raw);
+      if (c && visivelPraMim(c)) canon.add(c);
+    }
+    for (const id of [...QTD.keys()]) if (!canon.has(id)) QTD.delete(id);
+    const ids = [...canon];
     let i = 0;
     const trabalhador = async () => {
       while (i < ids.length && S.nuvem) {
@@ -1155,7 +1241,7 @@ async function atualizarContagens() {
         try {
           const msgs = await S.nuvem.lerConversa(id);
           const base = v[id] || v._base || 0;
-          const novos = primeiraVez ? 0 : msgs.filter((m) => m.a !== S.papel && m.ts > base).length;
+          const novos = primeiraVez ? 0 : msgs.filter((m) => autorNorm(m.a) !== S.eu && m.ts > base).length;
           QTD.set(id, { total: msgs.length, novos });
         } catch {
         }
@@ -1178,26 +1264,38 @@ async function atualizarContagens() {
     }
   }
 }
+function chatNovo(cid) {
+  const q = QTD.get(cid);
+  return !!(q && q.novos);
+}
 function midiasComNovos() {
   if (!S.nuvem) return [];
-  const areas = [S.nuvem.albuns];
-  if (S.papel === "dono") areas.push(S.nuvem.privado);
-  const out = [];
+  const out = /* @__PURE__ */ new Map();
   for (const [id, q] of QTD) {
-    if (id === "livre" || !q.novos) continue;
-    const f = S.nuvem.porId(id);
-    if (f && !f.directory && f.parent && areas.includes(f.parent.parent)) out.push(f);
+    if (!q.novos || id.startsWith("chat~")) continue;
+    const m = /^(.+?)~(.+)$/.exec(id);
+    if (!m) continue;
+    const f = S.nuvem.porId(m[2]);
+    if (f && !f.directory && midiaVisivel(f)) out.set(f.nodeId, f);
   }
-  return out.sort((a, b) => S.nuvem.data(b) - S.nuvem.data(a));
+  return [...out.values()].sort((a, b) => S.nuvem.data(b) - S.nuvem.data(a));
 }
-function seloComentarios(id) {
-  const q = QTD.get(id);
-  if (!q || !q.total) return "";
-  return `<span class="qtd${q.novos ? " nova" : ""}">${I.chatP}${q.total}</span>`;
+function seloComentarios(f) {
+  let total = 0, novos = 0;
+  for (const id of threadsDaMidia(f)) {
+    const q = QTD.get(id);
+    if (q) {
+      total += q.total;
+      novos += q.novos;
+    }
+  }
+  if (!total) return "";
+  return `<span class="qtd${novos ? " nova" : ""}">${I.chatP}${total}</span>`;
 }
 function pintarContagens() {
   if (!S.nuvem) return;
-  if (S.aba === "conversa") pintarAbas();
+  const emConversa = S.aba === "conversa" || S.papel === "dono" && S.aba === "pessoas" && S.pessoa && S.pessoa.chat;
+  if (emConversa) pintarAbas();
   else render();
   if (S.visor) pintarSeloVisor();
 }
@@ -1208,11 +1306,18 @@ function pintarSeloVisor() {
     qtd.hidden = true;
     return;
   }
-  const q = QTD.get(vz.lista[vz.idx].nodeId);
-  qtd.hidden = !(q && q.total);
-  if (q && q.total) {
-    qtd.textContent = q.total > 99 ? "99+" : q.total;
-    qtd.classList.toggle("nova", !!q.novos);
+  let total = 0, novos = 0;
+  for (const id of threadsDaMidia(vz.lista[vz.idx])) {
+    const q = QTD.get(id);
+    if (q) {
+      total += q.total;
+      novos += q.novos;
+    }
+  }
+  qtd.hidden = !total;
+  if (total) {
+    qtd.textContent = total > 99 ? "99+" : total;
+    qtd.classList.toggle("nova", !!novos);
   }
 }
 history.scrollRestoration = "manual";
@@ -1233,6 +1338,16 @@ window.addEventListener("popstate", () => {
   if (S.album) {
     S.album = null;
     render();
+    return;
+  }
+  if (S.pessoa && S.pessoa.chat) {
+    S.pessoa.chat = false;
+    render();
+    return;
+  }
+  if (S.pessoa) {
+    S.pessoa = null;
+    render();
   }
 });
 $2("#voltar").onclick = () => history.back();
@@ -1241,19 +1356,39 @@ abas.addEventListener("click", (e) => {
   if (!b || !S.nuvem) return;
   S.aba = b.dataset.aba;
   S.album = null;
+  S.pessoa = null;
   if (history.state) history.replaceState(null, "", location.pathname);
   conteudo.scrollTop = 0;
   render();
 });
+function abrirPessoa(id) {
+  S.nuvem.areaDe(id).then((raiz) => {
+    S.pessoa = { id, nome: nomePessoa(id), raiz, chat: false };
+    history.pushState({ p: 1 }, "");
+    conteudo.scrollTop = 0;
+    render();
+  }).catch((e) => toast(msgErro(e)));
+}
 function abrirAlbum(pasta) {
   history.pushState({ a: 1 }, "");
   S.album = pasta;
   conteudo.scrollTop = 0;
   render();
 }
-var TITULOS = { albuns: "\xC1lbuns", conversa: "Conversa", privado: "Privado", excluidos: "Exclu\xEDdos" };
-function raizAtual() {
-  return S.aba === "privado" ? S.nuvem.privado : S.nuvem.albuns;
+var TITULOS = { publico: "P\xFAblico", meu: "Meus \xE1lbuns", conversa: "Conversa", pessoas: "Pessoas", privado: "Privado", excluidos: "Exclu\xEDdos" };
+function raizDaAba() {
+  const n = S.nuvem;
+  if (S.papel !== "dono") return S.aba === "publico" ? n.publico : n.minhaArea;
+  if (S.aba === "publico") return n.publico;
+  if (S.aba === "privado") return n.privado;
+  if (S.aba === "pessoas") return S.pessoa ? S.pessoa.raiz : null;
+  return n.publico;
+}
+function podeEscrever() {
+  if (S.aba === "excluidos") return false;
+  if (S.papel !== "dono" && S.aba === "publico") return false;
+  if (S.papel === "dono" && S.aba === "pessoas" && !S.pessoa) return false;
+  return true;
 }
 var TODOS = { todos: true, name: "Todos", nodeId: "todos" };
 function listaDe(pasta) {
@@ -1262,26 +1397,52 @@ function listaDe(pasta) {
   return S.nuvem.subpastas(pasta.raiz).flatMap((p) => S.nuvem.midias(p)).sort((a, b) => S.nuvem.data(b) - S.nuvem.data(a));
 }
 function pintarAbas() {
-  const itensAba = [["albuns", I.album, "\xC1lbuns"], ["conversa", I.chat, "Conversa"]];
-  if (S.papel === "dono") itensAba.push(["privado", I.privado, "Privado"], ["excluidos", I.lixo, "Exclu\xEDdos"]);
-  const novosAlb = midiasComNovos();
-  const ponto = {
-    albuns: novosAlb.some((f) => f.parent.parent === S.nuvem.albuns),
-    privado: novosAlb.some((f) => f.parent.parent === S.nuvem.privado),
-    conversa: !!(QTD.get("livre") && QTD.get("livre").novos)
-  };
-  abas.innerHTML = itensAba.map(([id, ic, nome]) => `<button data-aba="${id}" class="${S.aba === id ? "ativa" : ""}">${ic}${ponto[id] ? '<i class="ponto"></i>' : ""}<span>${nome}</span></button>`).join("");
+  const n = S.nuvem;
+  const novos = midiasComNovos();
+  const naRaiz = (raiz) => novos.some((f) => f.parent && f.parent.parent === raiz);
+  let itens, ponto;
+  if (S.papel === "dono") {
+    itens = [["publico", I.album, "P\xFAblico"], ["pessoas", I.pessoas, "Pessoas"], ["privado", I.privado, "Privado"], ["excluidos", I.lixo, "Exclu\xEDdos"]];
+    const pessoasTemNovo = (S.pessoas || []).some((p) => chatNovo(`chat~${p.id}`)) || novos.some((f) => {
+      const r = f.parent && f.parent.parent;
+      return r === n.base || r && r.parent === n.pessoas;
+    });
+    ponto = { publico: naRaiz(n.publico), pessoas: pessoasTemNovo, privado: naRaiz(n.privado), excluidos: false };
+  } else {
+    itens = [["publico", I.album, "P\xFAblico"], ["meu", I.pessoaG, "Meus"], ["conversa", I.chat, "Conversa"]];
+    ponto = { publico: naRaiz(n.publico), meu: naRaiz(n.minhaArea), conversa: chatNovo(`chat~${S.id}`) };
+  }
+  abas.innerHTML = itens.map(([id, ic, nome]) => `<button data-aba="${id}" class="${S.aba === id ? "ativa" : ""}">${ic}${ponto[id] ? '<i class="ponto"></i>' : ""}<span>${nome}</span></button>`).join("");
 }
 function render() {
   if (!S.nuvem) return;
   pintarAbas();
-  $2("#voltar").hidden = !S.album;
-  $2("#titulo").textContent = S.album ? S.album.name : TITULOS[S.aba];
+  const pessoaAberta = S.papel === "dono" && S.aba === "pessoas" && S.pessoa;
+  $2("#voltar").hidden = !(S.album || pessoaAberta);
+  $2("#titulo").textContent = S.album ? S.album.name : pessoaAberta ? S.pessoa.chat ? `${S.pessoa.nome} \xB7 Conversa` : S.pessoa.nome : TITULOS[S.aba];
   $2("#acoes").innerHTML = "";
   fab.hidden = true;
   if (!S.visor) S.conv = null;
-  if (S.aba === "conversa") return renderConversaLivre();
+  if (S.papel !== "dono" && S.aba === "conversa") return renderConversa(`chat~${S.id}`);
   if (S.aba === "excluidos") return renderGrade(S.nuvem.excluidos, true);
+  if (S.papel === "dono" && S.aba === "pessoas") {
+    if (!S.pessoa) return renderPessoas();
+    if (S.pessoa.chat) return renderConversa(`chat~${S.pessoa.id}`);
+    $2("#acoes").innerHTML = `<button id="abrir-chat" aria-label="Conversa">${I.chat}${chatNovo("chat~" + S.pessoa.id) ? '<i class="ponto"></i>' : ""}</button>`;
+    $2("#abrir-chat").onclick = () => {
+      S.pessoa.chat = true;
+      history.pushState({ c: 1 }, "");
+      render();
+    };
+    if (S.album) {
+      if (!S.album.todos && !S.nuvem.porId(S.album.nodeId)) {
+        S.album = null;
+        return render();
+      }
+      return renderGrade(S.album, false);
+    }
+    return renderAlbuns(S.pessoa.raiz);
+  }
   if (S.album) {
     if (!S.album.todos && !S.nuvem.porId(S.album.nodeId)) {
       S.album = null;
@@ -1289,7 +1450,24 @@ function render() {
     }
     return renderGrade(S.album, false);
   }
-  return renderAlbuns(raizAtual());
+  return renderAlbuns(raizDaAba());
+}
+function renderPessoas() {
+  conteudo.className = "conteudo";
+  const n = S.nuvem;
+  const novos = midiasComNovos();
+  const pessoas = S.pessoas || [];
+  conteudo.innerHTML = pessoas.length ? `<div class="albuns">${pessoas.map((p) => {
+    const raiz = p.id === "c1" ? n.base : (n.pessoas.children || []).find((c) => c.directory && c.name === p.id);
+    const qtd = raiz ? n.subpastas(raiz).reduce((s, al) => s + n.midias(al).length, 0) : 0;
+    const temNovo = chatNovo(`chat~${p.id}`) || novos.some((f) => f.parent && f.parent.parent === raiz);
+    return `<button class="album" data-id="${p.id}">
+      <div class="capa pes">${I.pessoaG}${temNovo ? '<i class="ponto"></i>' : ""}</div>
+      <strong>${esc2(nomePessoa(p.id))}</strong><small>${qtd} ${qtd === 1 ? "item" : "itens"}</small></button>`;
+  }).join("")}</div>` : `<div class="vazio"><p>Nenhuma pessoa configurada.</p></div>`;
+  conteudo.querySelectorAll(".album").forEach((b) => {
+    b.onclick = () => abrirPessoa(b.dataset.id);
+  });
 }
 function renderAlbuns(raiz) {
   const pastas = S.nuvem.subpastas(raiz);
@@ -1314,6 +1492,10 @@ function renderAlbuns(raiz) {
     abrirComentarios();
   };
   observarMinis();
+  if (!podeEscrever()) {
+    fab.hidden = true;
+    return;
+  }
   fab.hidden = false;
   const nomeNovo = S.aba === "privado" ? "Nova pasta" : "Novo \xE1lbum";
   const criar = async () => {
@@ -1351,13 +1533,14 @@ function imgMini(f) {
 function renderGrade(pasta, lixeira) {
   const ms = listaDe(pasta);
   conteudo.className = "conteudo";
+  const vazioMsg = lixeira ? "Nada por aqui." : podeEscrever() ? "Nenhuma foto ou v\xEDdeo ainda." : "Nada aqui ainda.";
   conteudo.innerHTML = ms.length ? `<div class="grade">${ms.map((f, i) => `
-    <button class="item${S.nuvem.ehVideo(f) ? " video" : ""}" data-i="${i}">${imgMini(f)}${lixeira ? "" : seloComentarios(f.nodeId)}</button>`).join("")}</div>` : `<div class="vazio"><p>${lixeira ? "Nada por aqui." : "Nenhuma foto ou v\xEDdeo ainda."}</p>${lixeira ? "" : "<p>Toque em + para enviar.</p>"}</div>`;
+    <button class="item${S.nuvem.ehVideo(f) ? " video" : ""}" data-i="${i}">${imgMini(f)}${lixeira ? "" : seloComentarios(f)}</button>`).join("")}</div>` : `<div class="vazio"><p>${vazioMsg}</p>${!lixeira && podeEscrever() ? "<p>Toque em + para enviar.</p>" : ""}</div>`;
   conteudo.querySelectorAll(".item").forEach((b) => {
     b.onclick = () => abrirVisor(pasta, +b.dataset.i, lixeira);
   });
   observarMinis();
-  if (!lixeira && !pasta.todos) {
+  if (!lixeira && !pasta.todos && podeEscrever()) {
     fab.hidden = false;
     fab.onclick = () => escolherArquivos(pasta);
     $2("#acoes").innerHTML = `<button id="menu-album" aria-label="Op\xE7\xF5es">${I.menu}</button>`;
@@ -1525,17 +1708,36 @@ function toqueSimples(e) {
   if (!$2("#visor-conversa").hidden) return fecharComentarios();
   visor.classList.toggle("limpo");
 }
+function threadAtual(f) {
+  if (S.papel !== "dono") return `${S.id}~${f.nodeId}`;
+  const escp = S.nuvem.escopoDaMidia(f);
+  if (escp) return `${escp}~${f.nodeId}`;
+  const sc = S.pubEscopo || (S.pessoas[0] && S.pessoas[0].id || "c1");
+  return `${sc}~${f.nodeId}`;
+}
 function abrirComentarios() {
   const vz = S.visor;
   if (!vz || vz.lixeira) return;
+  const f = vz.lista[vz.idx];
+  const comSeletor = S.papel === "dono" && S.nuvem.escopoDaMidia(f) === null && (S.pessoas || []).length > 0;
+  const atual = S.pubEscopo || (S.pessoas[0] && S.pessoas[0].id || "c1");
+  const seletor2 = comSeletor ? `<span class="v-escopos">${S.pessoas.map((p) => `<button data-escopo="${p.id}" class="${p.id === atual ? "on" : ""}">${esc2(nomePessoa(p.id))}</button>`).join("")}</span>` : "<span>Coment\xE1rios</span>";
   const caixa = $2("#visor-conversa");
   caixa.hidden = false;
-  caixa.innerHTML = `<div class="v-conv-topo"><span>Coment\xE1rios</span>
+  caixa.innerHTML = `<div class="v-conv-topo">${seletor2}
     <button class="icone" id="conv-fechar" aria-label="Fechar">${I.fechar}</button></div><div class="v-conv"></div>`;
   $2("#conv-fechar").onclick = fecharComentarios;
+  if (comSeletor) {
+    caixa.querySelectorAll("[data-escopo]").forEach((ch) => {
+      ch.onclick = () => {
+        S.pubEscopo = ch.dataset.escopo;
+        abrirComentarios();
+      };
+    });
+  }
   const area = $2(".v-conv", caixa);
   area.style.cssText = "flex:1;display:flex;flex-direction:column;min-height:0";
-  montarConversa(area, vz.lista[vz.idx].nodeId);
+  montarConversa(area, threadAtual(f));
 }
 function fecharComentarios() {
   const caixa = $2("#visor-conversa");
@@ -1753,12 +1955,13 @@ async function acaoMidia(acao) {
   const tipo = S.nuvem.ehVideo(f) ? "este v\xEDdeo" : "esta foto";
   try {
     if (op === "mover") {
-      const destinos = S.nuvem.subpastas(S.nuvem.albuns).map((p) => ({ rotulo: p.name, valor: p, grupo: "\xC1lbuns" }));
-      if (S.papel === "dono") {
-        destinos.push(...S.nuvem.subpastas(S.nuvem.privado).map((p) => ({ rotulo: p.name, valor: p, grupo: "Privado" })));
-      }
+      const raizMov = f.parent && f.parent.parent ? f.parent.parent : raizDaAba();
+      const destinos = S.nuvem.subpastas(raizMov).map((p) => ({ rotulo: p.name, valor: p }));
       const dest = await escolher("Mover para", destinos.filter((d) => d.valor !== f.parent));
-      if (!dest) return;
+      if (!dest) {
+        if (!destinos.length) toast("N\xE3o h\xE1 outro \xE1lbum neste espa\xE7o.");
+        return;
+      }
       await S.nuvem.mover(f, dest);
       toast(`Movido para "${dest.name}"`);
     } else if (op === "excluir") {
@@ -1788,18 +1991,19 @@ async function acaoMidia(acao) {
     toast(msgErro(e));
   }
 }
-function renderConversaLivre() {
+function renderConversa(id) {
   conteudo.className = "conteudo cheio";
   conteudo.innerHTML = '<div class="conv-livre"></div>';
-  montarConversa($2(".conv-livre", conteudo), "livre");
+  montarConversa($2(".conv-livre", conteudo), id);
 }
 function montarConversa(cont, id) {
   S.resposta = null;
+  const ehChat = id.startsWith("chat~");
   cont.innerHTML = `
     <div class="msgs"><p class="msgs-vazio">Carregando\u2026</p></div>
     <div class="resp" hidden><span></span><button type="button" aria-label="Cancelar">${I.fechar}</button></div>
     <form class="digitar">
-      <textarea rows="1" placeholder="${id === "livre" ? "Mensagem" : "Comentar"}" enterkeyhint="enter"></textarea>
+      <textarea rows="1" placeholder="${ehChat ? "Mensagem" : "Comentar"}" enterkeyhint="enter"></textarea>
       <button aria-label="Enviar">${I.enviar}</button>
     </form>`;
   S.conv = { id, cont };
@@ -1846,10 +2050,10 @@ function desenharMsgs(c, msgs, pendentes = []) {
   const porId = new Map(todas.map((m) => [m.id, m]));
   box.innerHTML = todas.length ? todas.map((m) => {
     const r = m.r && porId.get(m.r);
-    return `<div class="bolha ${m.a === S.papel ? "minha" : "outra"}${pendentes.includes(m) ? " pendente" : ""}" data-id="${m.id}">
+    return `<div class="bolha ${autorNorm(m.a) === S.eu ? "minha" : "outra"}${pendentes.includes(m) ? " pendente" : ""}" data-id="${m.id}">
       ${r ? `<div class="citacao">${esc2(r.t.slice(0, 80))}</div>` : ""}
       <div class="txt">${esc2(m.t)}</div><small>${horaMsg(m.ts)}</small></div>`;
-  }).join("") : `<p class="msgs-vazio">${c.id === "livre" ? "Nenhuma mensagem ainda." : "Nenhum coment\xE1rio."}</p>`;
+  }).join("") : `<p class="msgs-vazio">${String(c.id).startsWith("chat~") ? "Nenhuma mensagem ainda." : "Nenhum coment\xE1rio."}</p>`;
   if (perto || pendentes.length) box.scrollTop = box.scrollHeight;
 }
 async function atualizarConversa(primeira) {
@@ -1875,7 +2079,7 @@ async function enviarMensagem() {
   const ta = $2("textarea", c.cont);
   const t = ta.value.trim();
   if (!t) return;
-  const msg = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), ts: Date.now(), a: S.papel, t, r: S.resposta || null };
+  const msg = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), ts: Date.now(), a: S.eu, t, r: S.resposta || null };
   ta.value = "";
   ta.style.height = "auto";
   definirResposta(null);
