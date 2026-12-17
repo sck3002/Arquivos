@@ -647,9 +647,26 @@ var Nuvem = class _Nuvem {
   }
   async pasta(pai, nome) {
     const iguais = (pai.children || []).filter((c) => c.directory && c.name === nome);
-    let f = iguais.find((c) => (c.children || []).length) || iguais[0];
-    if (!f) f = await pai.mkdir(nome);
-    return f;
+    if (iguais.length === 0) return pai.mkdir(nome);
+    if (iguais.length === 1) return iguais[0];
+    const canon = iguais.find((c) => (c.children || []).length) || iguais[0];
+    for (const dup of iguais) {
+      if (dup === canon) continue;
+      for (const filho of [...dup.children || []]) {
+        try {
+          await filho.moveTo(canon);
+        } catch (e) {
+          console.warn("consolidar", e);
+        }
+      }
+      if (!(dup.children || []).length) {
+        try {
+          await dup.delete(true);
+        } catch {
+        }
+      }
+    }
+    return canon;
   }
   async preparar(base) {
     this.base = await this.pasta(this.st.root, base);
